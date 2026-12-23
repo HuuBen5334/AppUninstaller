@@ -31,7 +31,7 @@ final class AppModel {
     var isShowingQuitFailure = false
 
     private var installed: [InstalledApp] = []
-    private var selected: SidebarItem?
+    private var shown: SidebarItem?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     private let layout = FileSystemLayout.current()
 
@@ -44,7 +44,7 @@ final class AppModel {
     init(cleanup: CleanupModel) {
         self.cleanup = cleanup
         detail = .empty
-        selected = .cleanup
+        shown = .cleanup
     }
 
     /// Every installed app except this one.
@@ -54,17 +54,17 @@ final class AppModel {
     }
 
     var selection: SidebarItem? {
-        get { selected }
+        get { shown }
         set {
-            guard !isBusy, newValue != selected else { return }
-            selected = newValue
+            guard !isBusy, newValue != shown else { return }
+            shown = newValue
             startScan()
             if newValue == .cleanup { cleanup.startIfNeeded() }
         }
     }
 
     private var selectedID: InstalledApp.ID? {
-        if case .app(let id) = selected { id } else { nil }
+        if case .app(let id) = shown { id } else { nil }
     }
 
     var isRemoving: Bool { removalStep != nil }
@@ -129,7 +129,7 @@ final class AppModel {
     }
 
     var highlightedURL: URL? {
-        selected == .cleanup ? cleanup.highlightedURL : highlighted.map { URL(fileURLWithPath: $0) }
+        shown == .cleanup ? cleanup.highlightedURL : highlighted.map { URL(fileURLWithPath: $0) }
     }
 
     func showHighlightedInFinder() {
@@ -167,7 +167,7 @@ final class AppModel {
         let report = await offMain { uninstaller.uninstall(scan, selected: selected) }
 
         if !report.stoppedAtApplication { installed.removeAll { $0.id == scan.app.id } }
-        selected = nil
+        shown = nil
         highlighted = nil
         detail = .finished(report)
         await load()
