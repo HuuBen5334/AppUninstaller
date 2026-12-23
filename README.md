@@ -23,7 +23,7 @@ The result lists files that could not be moved first. Files that were moved are 
 | Kind | Where | Offered when | Ticked at first |
 | --- | --- | --- | --- |
 | App caches | `~/Library/Caches` | It matches an installed app that is not from Apple | Yes, unless the app is open |
-| Developer caches | Xcode DerivedData and the Homebrew, pip, uv and npm caches | It is there | Yes, unless Xcode is open (DerivedData) |
+| Developer caches | Xcode DerivedData and the Homebrew, pip, uv and npm caches | Unchanged for 10 minutes, so no tool is using it | Yes, unless Xcode is open (DerivedData) |
 | Unrecognized caches | `~/Library/Caches`, `~/.cache` | No installed app matches it | No |
 | Temporary files | Your temporary folder | Unchanged for 7 days | Yes |
 | Unfinished downloads | `~/Downloads` | Unchanged for 7 days | Yes |
@@ -42,7 +42,7 @@ It never touches:
 - App data, settings or browser profiles.
 - Caches macOS keeps for itself.
 - Xcode archives or simulators.
-- Caches that hold downloaded AI models or an editor's local file history.
+- Cache folders that also hold sign-ins, browser data, downloaded AI models or an editor's local file history. Spotify's is one.
 - Disks and apps mounted inside these folders.
 
 ## Build and run

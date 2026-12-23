@@ -26,8 +26,8 @@ public enum CleanupKind: CaseIterable, Sendable {
         switch self {
         case .oldDownload: "Not opened, changed or added for 6 months"
         case .unknownCache: "No exact match with an installed app"
-        case .appCache: "A cache the app can rebuild"
-        case .developerCache: "A cache the tool can download or build again"
+        case .appCache: "The app can rebuild it"
+        case .developerCache: "The tool can download or build it again"
         case .temporary: "Unchanged for 7 days"
         case .partialDownload: "A partial download, unchanged for 7 days"
         case .log: "Unchanged for 30 days"
@@ -47,7 +47,8 @@ public enum CleanupKind: CaseIterable, Sendable {
         case .oldDownload: 183 * day
         case .temporary, .partialDownload: 7 * day
         case .log: 30 * day
-        case .unknownCache, .appCache, .developerCache: nil
+        case .developerCache: 10 * 60
+        case .unknownCache, .appCache: nil
         }
     }
 }

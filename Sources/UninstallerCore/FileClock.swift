@@ -47,17 +47,18 @@ struct FileClock: Sendable {
 
     /// Some apps keep things in their cache folder that they can't rebuild cheaply, or at all.
     private static func isWork(_ status: stat, _ path: () -> String) -> Bool {
-        switch FileKind(status) {
-        case .directory:
-            return path().hasSuffix("/LocalHistory")
-        case .file where status.st_size > 20_000_000:
-            let name = URL(fileURLWithPath: path())
-            return modelEndings.contains(name.pathExtension.lowercased()) || name.lastPathComponent.hasPrefix("ggml-")
-        default:
-            return false
-        }
+        let path = path()
+        let name = String(path[(path.lastIndex(of: "/").map(path.index(after:)) ?? path.startIndex)...])
+        if personalNames.contains(name) { return true }
+        guard FileKind(status) == .file, status.st_size > 20_000_000 else { return false }
+        return name.hasPrefix("ggml-") || modelEndings.contains((name as NSString).pathExtension.lowercased())
     }
 
+    /// Browser profiles hold sign-ins and settings under these names, and JetBrains editors keep file history.
+    private static let personalNames: Set<String> = [
+        "Cookies", "IndexedDB", "Local Storage", "LocalHistory", "Login Data", "Web Data",
+        "cookies.sqlite", "key4.db", "logins.json", "places.sqlite",
+    ]
     private static let modelEndings: Set<String> = ["ckpt", "ggml", "gguf", "onnx", "pt", "pth", "safetensors"]
 
     #if os(macOS)

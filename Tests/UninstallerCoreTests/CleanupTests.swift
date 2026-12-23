@@ -150,6 +150,28 @@ private extension Sandbox {
         #expect(disk.offers() == [.appCache: ["~/Library/Caches/com.acme.Demo"]])
     }
 
+    @Test(arguments: ["Browser/Cookies", "Default/Login Data", "Local Storage/leveldb/a", "Profiles/x/logins.json"])
+    func appCachesWithABrowserProfileStay(file: String) throws {
+        let disk = try Sandbox()
+        try disk.app("Spotify", id: "com.spotify.client")
+        try disk.library("Caches/com.spotify.client/Data/a")
+        try disk.library("Caches/com.mystery.client/Data/a")
+        #expect(disk.cleanup().items.count == 2)
+        try disk.library("Caches/com.spotify.client/\(file)")
+        try disk.library("Caches/com.mystery.client/\(file)")
+        #expect(disk.offers() == [:])
+    }
+
+    /// Homebrew, pip, uv and npm have no window to tell whether they are running.
+    @Test func aDeveloperCacheInUseStays() throws {
+        let disk = try Sandbox()
+        try disk.library("Caches/Homebrew/downloads/a")
+        try disk.age("Users/me/Library/Caches/Homebrew/downloads/a", days: 1.0 / 24)
+        #expect(disk.offers() == [.developerCache: ["~/Library/Caches/Homebrew"]])
+        try disk.age("Users/me/Library/Caches/Homebrew/downloads/a", days: 1.0 / 24 / 60)
+        #expect(disk.offers() == [:])
+    }
+
     @Test func theClosestAppOwnsACache() throws {
         let disk = try Sandbox()
         try disk.app("Chrome", id: "com.google.Chrome")
