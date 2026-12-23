@@ -21,7 +21,7 @@ final class CleanupModel {
 
     private(set) var phase: Phase
     private(set) var ticked: Set<CleanupItem.ID> = []
-    private(set) var openApps: Set<InstalledApp.ID>
+    private(set) var openApps: Set<FileOwner>
     private(set) var openGroups = Set(CleanupKind.allCases.filter(\.needsDecision))
     var highlighted: Row?
     var isConfirming = false
@@ -29,7 +29,7 @@ final class CleanupModel {
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     private let layout = FileSystemLayout.current()
 
-    init(phase: Phase = .idle, openApps: Set<InstalledApp.ID> = []) {
+    init(phase: Phase = .idle, openApps: Set<FileOwner> = []) {
         self.phase = phase
         self.openApps = openApps
         if let scan { ticked = preselected(in: scan) }
@@ -95,7 +95,7 @@ final class CleanupModel {
     func isInUse(_ item: CleanupItem) -> Bool { !openOwners(of: item).isEmpty }
 
     func openOwners(of item: CleanupItem) -> [String] {
-        item.owners.filter { openApps.contains($0.id) }.map(\.name)
+        item.owners.filter { openApps.contains($0) }.map(\.name)
     }
 
     func isTicked(_ item: CleanupItem) -> Bool { ticked.contains(item.id) }
@@ -138,11 +138,10 @@ final class CleanupModel {
         guard case .review(let scan) = phase else { return }
         isConfirming = false
         let items = selection
-        let openNow = Self.openOwners(in: scan)
         let cleaner = Cleaner(layout: layout, trash: MacTrash(canAskForPassword: false))
         phase = .moving(scan)
         Task {
-            let report = await offMain { cleaner.clean(items, openApps: openNow) }
+            let report = await offMain { cleaner.clean(items, isOpen: RunningApp.isOpen) }
             highlighted = nil
             ticked = []
             phase = .finished(report)
@@ -158,7 +157,7 @@ final class CleanupModel {
         Set(scan.items.filter { !$0.kind.needsDecision && !isInUse($0) }.map(\.id))
     }
 
-    private static func openOwners(in scan: CleanupScan) -> Set<InstalledApp.ID> {
-        Set(Set(scan.items.flatMap(\.owners)).filter { RunningApp.isOpen($0) }.map(\.id))
+    private static func openOwners(in scan: CleanupScan) -> Set<FileOwner> {
+        Set(scan.items.flatMap(\.owners)).filter { RunningApp.isOpen($0) }
     }
 }

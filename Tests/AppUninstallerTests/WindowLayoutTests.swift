@@ -148,7 +148,7 @@ import Testing
         let scan = try sampleCleanup()
         let nothing = CleanupScan(items: [], unreadable: [URL(fileURLWithPath: "/Users/me/Downloads")], finishedAt: scan.finishedAt)
         let long = String(repeating: "The item could not be moved because access was denied. ", count: 4)
-        let openApps = Set(scan.items.flatMap(\.owners).map(\.id))
+        let openApps = Set(scan.items.flatMap(\.owners))
         let everyGroupOpen = CleanupModel(phase: .review(scan), openApps: openApps)
         CleanupKind.allCases.forEach { everyGroupOpen.setOpen(true, $0) }
         let states: [(String, CleanupModel)] = [
@@ -179,7 +179,7 @@ import Testing
         #expect(closed.toggleHighlighted())
         #expect(!closed.selection.contains { $0.kind == .log })
 
-        let open = CleanupModel(phase: .review(scan), openApps: Set(demo.owners.map(\.id)))
+        let open = CleanupModel(phase: .review(scan), openApps: Set(demo.owners))
         #expect(!open.isTicked(demo))
         open.setTicked(true, demo)
         #expect(!open.isTicked(demo))

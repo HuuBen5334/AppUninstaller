@@ -72,10 +72,11 @@ private struct CleanupReviewView: View {
                 HStack(spacing: Space.s) {
                     Text("Scanned at \(scan.finishedAt.formatted(date: .omitted, time: .shortened))")
                         .text(.meta, Ink.muted)
-                    Button("Scan again", action: model.startScan)
-                        .buttonStyle(.link)
-                        .text(.meta, Ink.accent)
-                        .disabled(model.isMoving)
+                    if !model.isMoving {
+                        Button("Scan again", action: model.startScan)
+                            .buttonStyle(.link)
+                            .text(.meta, Ink.accent)
+                    }
                 }
                 .lineLimit(1)
             }
@@ -135,8 +136,10 @@ private struct CleanupReviewView: View {
 
     private func groupRow(_ kind: CleanupKind, _ members: [CleanupItem], isOpen: Bool) -> some View {
         let available = members.filter { !model.isInUse($0) }
+        // With no sources a toggle counts as on.
+        let ticks = available.isEmpty ? [Tick(isOn: .constant(false))] : available.map { Tick(isOn: tick($0)) }
         return HStack(spacing: Space.s) {
-            Toggle(sources: available.map { Tick(isOn: tick($0)) }, isOn: \.isOn) {
+            Toggle(sources: ticks, isOn: \.isOn) {
                 Text("\(kind.title), \(members.summary)")
             }
             .toggleStyle(.checkbox)
@@ -161,8 +164,8 @@ private struct CleanupReviewView: View {
                 .toggleStyle(.checkbox)
                 .labelsHidden()
                 .disabled(model.isInUse(item))
-                .padding(.leading, Space.l)
         }
+        .padding(.leading, Space.l)
     }
 
     private func tick(_ item: CleanupItem) -> Binding<Bool> {

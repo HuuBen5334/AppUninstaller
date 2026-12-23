@@ -1,10 +1,32 @@
 import Foundation
 
+/// An app that may be using a file. The bundle ID finds it even when another copy of the app is the one running.
+public struct FileOwner: Hashable, Sendable {
+    public let name: String
+    public let bundleID: String?
+    /// Where the app is, for the rare app without a bundle ID.
+    public let path: String?
+
+    init(name: String, bundleID: String) {
+        self.name = name
+        self.bundleID = bundleID
+        path = nil
+    }
+
+    init(_ app: InstalledApp) {
+        name = app.name
+        bundleID = app.bundleID
+        path = app.url.path
+    }
+}
+
 public struct CleanupItem: RemovableFile {
     public let item: RemovableItem
+    /// The file name, or the tool a developer cache belongs to.
+    public let name: String
     public let kind: CleanupKind
-    /// Installed apps the item belongs to. It can only be removed while all of them are closed.
-    public let owners: [InstalledApp]
+    /// Apps the item belongs to, or may belong to. It can only be removed while all of them are closed.
+    public let owners: [FileOwner]
     public let size: Int64
     public let lastActivity: Date
 }
@@ -26,7 +48,8 @@ public struct CleanupScanner: Sendable {
     private struct Candidate: Sendable {
         let url: URL
         let kind: CleanupKind
-        var owners: [InstalledApp] = []
+        var owners: [FileOwner] = []
+        var tool: String?
     }
 
     let layout: FileSystemLayout
@@ -68,10 +91,10 @@ public struct CleanupScanner: Sendable {
         scan(folders.toolCaches) { [Candidate(url: $0, kind: .unknownCache)] }
         for cache in folders.developerCaches {
             onFolder(cache.url)
-            let owners = apps.filter { $0.bundleID != nil && $0.bundleID == cache.appID }
-            found += [Candidate(url: cache.url, kind: .developerCache, owners: owners)].compactMap(measure)
+            let owners = [cache.app].compactMap { $0 }
+            found += [Candidate(url: cache.url, kind: .developerCache, owners: owners, tool: cache.tool)].compactMap(measure)
         }
-        scan(folders.temporary) { [Candidate(url: $0, kind: .temporary, owners: owners(of: $0, among: apps))] }
+        scan(folders.temporary) { [Candidate(url: $0, kind: .temporary, owners: owners(of: $0, among: apps).map(FileOwner.init))] }
         scan(folders.logs) { logs(at: $0) }
         scan(folders.crashReports) { [Candidate(url: $0, kind: .log)] }
         scan(folders.downloads) { url in [.oldDownload, .partialDownload].map { Candidate(url: url, kind: $0) } }
@@ -85,19 +108,29 @@ public struct CleanupScanner: Sendable {
 
     private func measure(_ candidate: Candidate) -> CleanupItem? {
         guard let (item, reading) = policy.cleanup(candidate.url, as: candidate.kind, clock: clock), reading.size > 0 else { return nil }
-        return CleanupItem(item: item, kind: candidate.kind, owners: candidate.owners, size: reading.size, lastActivity: reading.newest)
+        return CleanupItem(
+            item: item, name: candidate.tool ?? candidate.url.lastPathComponent, kind: candidate.kind,
+            owners: candidate.owners, size: reading.size, lastActivity: reading.newest
+        )
     }
 
     private func cache(at url: URL, apps: [InstalledApp]) -> [Candidate] {
         let owners = owners(of: url, among: apps)
         guard owners.isEmpty else {
-            return owners.contains(where: \.isFromApple) ? [] : [Candidate(url: url, kind: .appCache, owners: owners)]
+            return owners.contains(where: \.isFromApple) ? [] : [Candidate(url: url, kind: .appCache, owners: owners.map(FileOwner.init))]
         }
         let vendorApps = apps.filter { $0.vendorKey == normalizedName(url.lastPathComponent) }
         let parts = fileKind(url) == .directory && !vendorApps.isEmpty ? directoryEntries(url) : []
         let owned = parts.map { part in (part, vendorApps.filter { $0.claimsInVendorFolder(part) }) }
-        guard owned.contains(where: { !$1.isEmpty }) else { return [Candidate(url: url, kind: .unknownCache)] }
-        return owned.map { Candidate(url: $0, kind: $1.isEmpty ? .unknownCache : .appCache, owners: $1) }
+        let vendorOwners = vendorApps.map(FileOwner.init)
+        guard owned.contains(where: { !$1.isEmpty }) else {
+            return [Candidate(url: url, kind: .unknownCache, owners: vendorOwners)]
+        }
+        return owned.map { part, apps in
+            apps.isEmpty
+                ? Candidate(url: part, kind: .unknownCache, owners: vendorOwners)
+                : Candidate(url: part, kind: .appCache, owners: apps.map(FileOwner.init))
+        }
     }
 
     /// The apps whose ID fits the name best, or else the apps with that name.

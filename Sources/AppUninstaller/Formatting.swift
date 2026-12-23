@@ -52,7 +52,7 @@ extension FoundItem {
 
     var rowContent: FileRowContent {
         FileRowContent(
-            url: url, size: size, note: sharing, details: "\(category.rawValue). \(reason.explanation).",
+            url: url, name: url.lastPathComponent, size: size, note: sharing, details: "\(category.rawValue). \(reason.explanation).",
             showsFolderWhenCompact: !isPreselected && reason != .application
         )
     }
@@ -60,10 +60,10 @@ extension FoundItem {
 
 extension CleanupItem {
     func rowContent(openOwners: [String] = []) -> FileRowContent {
-        let owner = owners.isEmpty ? nil : "Belongs to \(owners.map(\.name).formatted(.list(type: .and)))."
+        let owner = owners.isEmpty ? nil : "\(kind == .unknownCache ? "May belong" : "Belongs") to \(owners.map(\.name).formatted(.list(type: .and)))."
         let date = "Last \(kind == .oldDownload ? "used" : "changed") \(lastActivity.formatted(date: .abbreviated, time: .omitted))."
         return FileRowContent(
-            url: url, size: size,
+            url: url, name: name, size: size,
             note: openOwners.isEmpty ? nil : "\(openOwners.formatted(.list(type: .and))) \(openOwners.count == 1 ? "is" : "are") open. Quit to tick this.",
             details: [owner, kind.explanation + ".", date].compactMap { $0 }.joined(separator: " "),
             showsFolderWhenCompact: kind == .unknownCache
@@ -71,7 +71,7 @@ extension CleanupItem {
     }
 
     func spokenLabel(note: String?) -> String {
-        [url.lastPathComponent, url.abbreviatedParent, kind.explanation, note, size.fileSize]
+        [name, url.abbreviatedParent, kind.explanation, note, size.fileSize]
             .compactMap { $0 }
             .joined(separator: ", ")
     }

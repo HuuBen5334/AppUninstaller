@@ -69,14 +69,15 @@ public struct RemovalPolicy: Sendable {
         func isOneFolderInside(_ folder: URL) -> Bool {
             folder.path == parent.deletingLastPathComponent().path && !belongsToMacOS(parent) && !parent.lastPathComponent.hasPrefix(".")
         }
+        let holdsModels = Self.modelFolders.contains(url.lastPathComponent.lowercased())
         let isPartial = CleanupFolders.partialDownloadEndings.contains(url.pathExtension.lowercased())
         switch kind {
         case .oldDownload: return isInside(folders.downloads) && !isPartial
         case .partialDownload: return isInside(folders.downloads) && isPartial
         case .developerCache: return isDeveloperCache
-        case .appCache: return !isDeveloperCache && !belongsToMacOS(url) && (isInside(folders.caches) || isOneFolderInside(folders.caches))
+        case .appCache: return !isDeveloperCache && !belongsToMacOS(url) && !holdsModels && (isInside(folders.caches) || isOneFolderInside(folders.caches))
         case .unknownCache:
-            return !isDeveloperCache && !belongsToMacOS(url) && !Self.modelFolders.contains(url.lastPathComponent.lowercased())
+            return !isDeveloperCache && !belongsToMacOS(url) && !holdsModels
                 && (isInside(folders.caches) || isOneFolderInside(folders.caches) || isInside(folders.toolCaches))
         case .temporary: return isInside(folders.temporary) && !belongsToMacOS(url)
         case .log:
@@ -91,6 +92,7 @@ public struct RemovalPolicy: Sendable {
 
     /// True for a folder reached from the home or temporary folder without passing through a link.
     func isRealFolder(_ url: URL) -> Bool {
+        guard isPlain(url.path) else { return false }
         let folders = layout.cleanup
         var folder = url
         while fileKind(folder) == .directory {
@@ -154,11 +156,13 @@ public struct RemovalPolicy: Sendable {
 
     /// Caches, logs and temporary folders macOS keeps without `com.apple.` in the name.
     static let unprefixedAppleNames: Set<String> = Set([
-        "AMSDataMigratorTool", "Baseband", "Bionic", "CloudKit", "CoreSimulator", "DiagnosticReports", "familycircled",
-        "GameStoreKit", "GeoServices", "JetPackCache", "JetPackResourceBundles", "PassKit", "PrivacyPreservingMeasurement",
+        "AMSDataMigratorTool", "AppTranslocation", "askpermissiond", "Baseband", "Bionic", "CloudKit", "CoreSimulator",
+        "DiagnosticReports", "FamilyCircle", "familycircled", "GameStoreKit", "geod", "GeoServices", "icloudmailagent", "JetPackCache", "JetPackResourceBundles", "knowledge-agent", "mbuseragent", "PassKit", "PrivacyPreservingMeasurement",
         "SiriEntityCache", "SiriTTSService", "ssu", "TemporaryItems",
     ].map { $0.lowercased() })
 
-    /// Downloaded AI models that tools keep in `~/.cache`.
-    static let modelFolders: Set<String> = ["huggingface", "lm-studio", "modelscope", "ollama", "torch", "whisper"]
+    /// Folders where tools keep downloaded AI models.
+    static let modelFolders: Set<String> = [
+        "chroma", "clip", "gpt4all", "huggingface", "kagglehub", "llama.cpp", "lm-studio", "modelscope", "ollama", "suno", "torch", "whisper",
+    ]
 }

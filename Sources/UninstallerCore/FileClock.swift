@@ -22,9 +22,15 @@ struct FileClock: Sendable {
         let countsOpening = kind == .oldDownload
         var newest = countsOpening ? recorded(url).max() ?? .distantPast : .distantPast
         if let cutoff, newest > cutoff { return nil }
+        var parent = stat()
+        guard lstat(url.deletingLastPathComponent().path, &parent) == 0 else { return nil }
 
         var size: Int64 = 0
+        var isDisposable = true
         let isComplete = walkTree(url) { status, path in
+            // Another device number means a mounted disk or app, whose files live elsewhere.
+            isDisposable = status.st_dev == parent.st_dev && !(kind.mayHoldWork && Self.isWork(status, path))
+            guard isDisposable else { return false }
             size += Int64(status.st_blocks) * 512
             let type = FileKind(status)
             newest = max(newest, status.modified, status.created)
@@ -35,9 +41,24 @@ struct FileClock: Sendable {
             guard let cutoff else { return true }
             return newest <= cutoff && type != .other && !status.isStoredOnlyInTheCloud
         }
-        guard isComplete || cutoff == nil else { return nil }
+        guard isDisposable, isComplete || cutoff == nil else { return nil }
         return Reading(size: size, newest: newest)
     }
+
+    /// Some apps keep things in their cache folder that they can't rebuild cheaply, or at all.
+    private static func isWork(_ status: stat, _ path: () -> String) -> Bool {
+        switch FileKind(status) {
+        case .directory:
+            return path().hasSuffix("/LocalHistory")
+        case .file where status.st_size > 20_000_000:
+            let name = URL(fileURLWithPath: path())
+            return modelEndings.contains(name.pathExtension.lowercased()) || name.lastPathComponent.hasPrefix("ggml-")
+        default:
+            return false
+        }
+    }
+
+    private static let modelEndings: Set<String> = ["ckpt", "ggml", "gguf", "onnx", "pt", "pth", "safetensors"]
 
     #if os(macOS)
     static func lastOpened(_ path: String) -> Date? {

@@ -30,9 +30,9 @@ The result lists files that could not be moved first. Files that were moved are 
 | Logs and crash reports | `~/Library/Logs` | Unchanged for 30 days | Yes |
 | Old downloads | `~/Downloads` | Not opened, changed or added for 6 months | No |
 
-- Caches of an open app can't be ticked until you quit it and come back.
+- Caches of an open app can't be ticked until you quit it and come back. If an app is opened later, its cache is left in place.
 - Groups that need a decision start open. The others start closed, behind a caret.
-- Every item is checked again just before it moves.
+- Every item is checked again right before it moves.
 - The cleaner never asks for a password and never follows links.
 - macOS doesn't note every opening of a file, so check old downloads before you tick them.
 
@@ -42,7 +42,8 @@ It never touches:
 - App data, settings or browser profiles.
 - Caches macOS keeps for itself.
 - Xcode archives or simulators.
-- Downloaded AI models, such as those in `~/.cache/huggingface`.
+- Caches that hold downloaded AI models or an editor's local file history.
+- Disks and apps mounted inside these folders.
 
 ## Build and run
 

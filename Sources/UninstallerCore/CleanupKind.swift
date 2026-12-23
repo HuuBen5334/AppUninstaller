@@ -25,7 +25,7 @@ public enum CleanupKind: CaseIterable, Sendable {
     public var explanation: String {
         switch self {
         case .oldDownload: "Not opened, changed or added for 6 months"
-        case .unknownCache: "No installed app matches this cache"
+        case .unknownCache: "No exact match with an installed app"
         case .appCache: "A cache the app can rebuild"
         case .developerCache: "A cache the tool can download or build again"
         case .temporary: "Unchanged for 7 days"
@@ -36,6 +36,9 @@ public enum CleanupKind: CaseIterable, Sendable {
 
     /// Kinds that start unticked, because only the person can tell whether the files matter.
     public var needsDecision: Bool { self == .oldDownload || self == .unknownCache }
+
+    /// Caches of any app, as opposed to those of tools known to keep nothing else there.
+    var mayHoldWork: Bool { self == .appCache || self == .unknownCache }
 
     /// How long everything in an item must have been left alone, or nil when age does not matter.
     var minimumAge: TimeInterval? {
@@ -52,9 +55,10 @@ public enum CleanupKind: CaseIterable, Sendable {
 /// The only folders the cleaner reads or removes from.
 public struct CleanupFolders: Sendable {
     struct DeveloperCache: Sendable {
+        let tool: String
         let url: URL
-        /// The app that must be closed before the cache can go.
-        var appID: String?
+        /// The app that must be closed before the cache can go, wherever it runs from.
+        var app: FileOwner?
     }
 
     let home: URL
@@ -75,11 +79,12 @@ public struct CleanupFolders: Sendable {
         crashReports = logs.appendingPathComponent("DiagnosticReports")
         downloads = home.appendingPathComponent("Downloads")
         developerCaches = [
-            DeveloperCache(url: home.appendingPathComponent("Library/Developer/Xcode/DerivedData"), appID: "com.apple.dt.Xcode"),
-            DeveloperCache(url: caches.appendingPathComponent("Homebrew")),
-            DeveloperCache(url: caches.appendingPathComponent("pip")),
-            DeveloperCache(url: toolCaches.appendingPathComponent("uv")),
-            DeveloperCache(url: home.appendingPathComponent(".npm/_cacache")),
+            DeveloperCache(tool: "Xcode", url: home.appendingPathComponent("Library/Developer/Xcode/DerivedData"),
+                           app: FileOwner(name: "Xcode", bundleID: "com.apple.dt.Xcode")),
+            DeveloperCache(tool: "Homebrew", url: caches.appendingPathComponent("Homebrew")),
+            DeveloperCache(tool: "pip", url: caches.appendingPathComponent("pip")),
+            DeveloperCache(tool: "uv", url: toolCaches.appendingPathComponent("uv")),
+            DeveloperCache(tool: "npm", url: home.appendingPathComponent(".npm/_cacache")),
         ]
     }
 

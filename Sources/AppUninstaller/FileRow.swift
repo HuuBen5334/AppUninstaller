@@ -3,6 +3,7 @@ import UninstallerCore
 
 struct FileRowContent {
     let url: URL
+    let name: String
     let size: Int64
     /// Always on screen, for something to know before ticking.
     var note: String?
@@ -27,7 +28,7 @@ struct FileRow<Leading: View>: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
                 leading
-                Text(file.url.lastPathComponent)
+                Text(file.name)
                     .text(.body)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -51,7 +52,7 @@ struct FileRow<Leading: View>: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isOpen ? "Hide details" : "Show details")
-                .accessibilityValue(file.url.lastPathComponent)
+                .accessibilityValue(file.name)
             }
             if isCompact, file.showsFolderWhenCompact {
                 Text(file.url.abbreviatedParent)
