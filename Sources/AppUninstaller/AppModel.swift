@@ -84,12 +84,11 @@ final class AppModel {
     }
 
     func checkFullDiskAccess() async {
-        let database = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db").path
-        let isGranted = await offMain { FileHandle(forReadingAtPath: database) != nil }
+        let files = FullDiskAccess.protectedFiles(home: FileManager.default.homeDirectoryForCurrentUser)
+        let access = await offMain { FullDiskAccess.check(files) }
         let wasLacking = lacksFullDiskAccess
-        lacksFullDiskAccess = !isGranted
-        if wasLacking, isGranted, review != nil, !isConfirming { startScan() }
+        lacksFullDiskAccess = access == .denied
+        if wasLacking, access == .granted, review != nil, !isConfirming { startScan() }
     }
 
     func isTicked(_ item: FoundItem) -> Bool {

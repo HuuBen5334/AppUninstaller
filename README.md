@@ -29,7 +29,9 @@ open "build/App Uninstaller.app"
 
 macOS hides some folders from apps. To let App Uninstaller read them, open System Settings, go to Privacy & Security, then Full Disk Access, and add `build/App Uninstaller.app`. Quit and reopen the app afterwards. Without it, the search can miss files.
 
-The build is ad-hoc signed, so macOS may treat each rebuild as a new app. You may need to remove the old entry and grant access again.
+macOS ties the permission to the app's signature. `scripts/build-app.sh` signs with your Apple Development certificate if you have one, so the permission should carry over to later builds. To get one, add your Apple Account in Xcode, under Settings, Accounts, then create an Apple Development certificate under Manage Certificates. Set `CODESIGN_IDENTITY` to use a different certificate.
+
+Without a certificate, each build counts as a new app. Remove the old entry from the list and add the app again after every build.
 
 ## How matching works
 
