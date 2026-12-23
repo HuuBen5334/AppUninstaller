@@ -42,7 +42,7 @@ private struct CleanupReviewView: View {
             }
         }
         .confirmationDialog(
-            "Move \(selection.count) \(selection.count == 1 ? "item" : "items") to the Trash?",
+            "Move \(selection.count.items) to the Trash?",
             isPresented: $model.isConfirming,
             titleVisibility: .visible
         ) {
@@ -65,7 +65,7 @@ private struct CleanupReviewView: View {
                     .lineLimit(2)
                     .accessibilityAddTraits(.isHeader)
                 if !scan.items.isEmpty {
-                    Text("\(selection.count) of \(scan.items.count) items")
+                    Text("\(selection.count) of \(scan.items.count.items)")
                         .text(.figure)
                         .monospacedDigit()
                 }
@@ -95,7 +95,7 @@ private struct CleanupReviewView: View {
         if model.isMoving {
             HStack(spacing: Space.s) {
                 ProgressView().controlSize(.small)
-                Text("Moving \(selection.count) \(selection.count == 1 ? "item" : "items")").text(.figure)
+                Text("Moving \(selection.count.items)").text(.figure)
             }
             .accessibilityElement(children: .combine)
         } else if !scan.items.isEmpty {

@@ -77,7 +77,7 @@ final class AppModel {
             return "Quitting \(scan.app.name)"
         case .moving(let scan):
             let count = scan.selection(ticked).count
-            return "Moving \(count) \(count == 1 ? "item" : "items")"
+            return "Moving \(count.items)"
         default:
             return nil
         }

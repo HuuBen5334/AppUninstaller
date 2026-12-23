@@ -5,6 +5,10 @@ extension Int64 {
     var fileSize: String { formatted(.byteCount(style: .file, spellsOutZero: false)) }
 }
 
+extension Int {
+    var items: String { "\(self) \(self == 1 ? "item" : "items")" }
+}
+
 extension URL {
     var abbreviatedParent: String {
         (deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
@@ -36,7 +40,7 @@ extension FileRowContent: Sized {}
 
 extension Collection where Element: Sized {
     var totalSize: Int64 { reduce(0) { $0 + $1.size } }
-    var summary: String { "\(totalSize.fileSize) in \(count) \(count == 1 ? "item" : "items")" }
+    var summary: String { "\(totalSize.fileSize) in \(count.items)" }
 }
 
 extension FoundItem {
