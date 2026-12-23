@@ -1,75 +1,122 @@
 import SwiftUI
 import UninstallerCore
 
+/// Stays on screen from review through removal, so nothing jumps while files move.
 struct ReviewView: View {
-    let model: AppModel
+    @Bindable var model: AppModel
     let scan: ScanResult
+    let isCompact: Bool
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             header
-            Divider()
-            items
-            Divider()
-            footer
+                .padding(Space.l)
+            files
+                .disabled(model.isRemoving)
+                .opacity(model.isRemoving ? .dimmed : 1)
         }
     }
 
     private var header: some View {
-        HStack(spacing: 12) {
-            AppIcon(path: scan.app.url.path, size: 56)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(scan.app.name)
-                    .font(.title2.bold())
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                Text("\(([scan.application] + scan.leftovers).totalSize.fileSize) in total")
-                    .foregroundStyle(.secondary)
+        let layout = isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+            : AnyLayout(HStackLayout(spacing: Space.m))
+        return layout {
+            HStack(spacing: Space.m) {
+                AppIcon(path: scan.app.url.path, size: Size.headerIcon)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    Text(scan.app.name)
+                        .text(.focal)
+                        .lineLimit(2)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(scan.selection(model.ticked).summary)
+                        .text(.figure)
+                        .monospacedDigit()
+                    if let version = scan.app.version {
+                        Text("Version \(version)")
+                            .text(.meta, Ink.muted)
+                            .lineLimit(1)
+                    }
+                }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            action
         }
-        .padding(16)
     }
 
-    private var items: some View {
+    @ViewBuilder
+    private var action: some View {
+        if let step = model.removalStep {
+            HStack(spacing: Space.s) {
+                ProgressView().controlSize(.small)
+                Text(step).text(.figure)
+            }
+            .accessibilityElement(children: .combine)
+        } else {
+            Button {
+                model.isConfirming = true
+            } label: {
+                Text("Move to Trash…").text(.heading, Ink.onAccent)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+        }
+    }
+
+    private var files: some View {
         let certain = scan.leftovers.filter(\.isPreselected)
         let uncertain = scan.leftovers.filter { !$0.isPreselected }
-        return List {
-            Section("App") {
-                ItemRow(item: scan.application, isTicked: .constant(true))
-            }
-            if !certain.isEmpty {
-                Section("Leftover files") { rows(certain) }
-            }
+        return List(selection: $model.highlighted) {
             if !uncertain.isEmpty {
-                Section("Check before ticking") { rows(uncertain) }
+                Section {
+                    rows(uncertain)
+                } header: {
+                    SectionTitle(title: "Your decision: may belong to something else", items: uncertain)
+                }
+            }
+            Section {
+                rows([scan.application] + certain)
+            } header: {
+                SectionTitle(title: "Matched to this app", items: [scan.application] + certain)
             }
             if scan.leftovers.isEmpty {
-                Text("No leftover files found.")
-                    .foregroundStyle(.secondary)
+                Text("No leftover files found.").text(.meta, Ink.muted)
             }
         }
         .listStyle(.inset)
+        .onKeyPress(.space) { model.toggleHighlighted() ? .handled : .ignored }
     }
 
     private func rows(_ items: [FoundItem]) -> some View {
         ForEach(items) { item in
-            ItemRow(item: item, isTicked: Binding(
-                get: { model.ticked.contains(item.id) },
-                set: { model.setTicked($0, item) }
-            ))
+            FileRow(item: item, isCompact: isCompact) {
+                Toggle(isOn: Binding(get: { model.isTicked(item) }, set: { model.setTicked($0, item) })) {
+                    Text(item.url.lastPathComponent)
+                }
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+                .disabled(item.reason == .application)
+                .help(item.reason == .application ? "The app is always included" : "Move this file to the Trash")
+            }
+            .listRowSeparator(.hidden)
         }
     }
+}
 
-    private var footer: some View {
-        HStack {
-            Text("\(scan.selection(model.ticked).summary) selected")
+struct SectionTitle: View {
+    let title: String
+    let items: [FoundItem]
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Text(title)
+                .text(.heading)
+                .lineLimit(1)
+            Spacer(minLength: Space.s)
+            Text(items.summary)
+                .text(.meta, Ink.muted)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Move to Trash…") { model.isConfirming = true }
-                .controlSize(.large)
+                .lineLimit(1)
         }
-        .padding(16)
     }
 }

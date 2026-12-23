@@ -2,37 +2,37 @@ import SwiftUI
 import UninstallerCore
 
 struct DetailView: View {
+    @Environment(\.textScale) private var textScale
     let model: AppModel
 
     var body: some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                screen(isCompact: proxy.size.width < Size.compactWidth * textScale)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if model.lacksFullDiskAccess || !unreadable.isEmpty {
+                    AccessStatus(lacksFullDiskAccess: model.lacksFullDiskAccess, unreadable: unreadable)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+
+    private var unreadable: [URL] { model.scan?.unreadable ?? [] }
+
+    @ViewBuilder
+    private func screen(isCompact: Bool) -> some View {
         switch model.detail {
         case .empty:
-            ContentUnavailableView(
-                "Select an app",
-                systemImage: "app.dashed",
-                description: Text("Its size and leftover files will show here.")
-            )
+            StatusMessage(text: "Select an app to see its files.")
         case .scanning(let app):
-            ProgressView("Scanning \(app.name)…")
+            StatusMessage(text: "Scanning \(app.name)", isBusy: true)
         case .unavailable(let app):
-            ContentUnavailableView(
-                "\(app.name) can't be removed",
-                systemImage: "lock",
-                description: Text("macOS protects this app.")
-            )
-        case .review(let scan):
-            ReviewView(model: model, scan: scan)
-        case .quitting(let app):
-            ProgressView("Quitting \(app.name)…")
-        case .moving(let app):
-            VStack(spacing: 8) {
-                ProgressView("Moving \(app.name) to the Trash…")
-                Text("macOS may ask for your password.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
+            StatusMessage(text: "macOS protects \(app.name), so it can't be removed.")
+        case .review(let scan), .quitting(let scan), .moving(let scan):
+            ReviewView(model: model, scan: scan, isCompact: isCompact)
         case .finished(let report):
-            ReportView(report: report, dismiss: model.dismissReport)
+            ReportView(report: report, isCompact: isCompact, dismiss: model.dismissReport)
         }
     }
 }

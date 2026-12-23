@@ -7,8 +7,15 @@ struct AppUninstallerApp: App {
     var body: some Scene {
         Window("App Uninstaller", id: "main") {
             ContentView(model: model)
-                .frame(minWidth: 720, minHeight: 440)
+                .frame(minWidth: Size.minimumWindow.width, minHeight: Size.minimumWindow.height)
         }
-        .defaultSize(width: 900, height: 600)
+        .defaultSize(Size.window)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Show in Finder", action: model.showHighlightedInFinder)
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .disabled(model.highlighted == nil)
+            }
+        }
     }
 }

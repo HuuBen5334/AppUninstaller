@@ -8,15 +8,9 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             AppListView(model: model)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 360)
+                .navigationSplitViewColumnWidth(min: Size.sidebar.min, ideal: Size.sidebar.ideal, max: Size.sidebar.max)
         } detail: {
-            VStack(spacing: 0) {
-                if model.lacksFullDiskAccess || !unreadable.isEmpty {
-                    AccessBanner(lacksFullDiskAccess: model.lacksFullDiskAccess, unreadable: unreadable)
-                }
-                DetailView(model: model)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            DetailView(model: model)
         }
         .task {
             await model.checkFullDiskAccess()
@@ -43,10 +37,8 @@ struct ContentView: View {
         }
     }
 
-    private var unreadable: [URL] { model.review?.unreadable ?? [] }
-
     private func confirmation(for scan: ScanResult) -> String {
-        let summary = scan.selection(model.ticked).summary + " will be moved."
+        let summary = scan.selection(model.ticked).summary + " will move to the Trash."
         return RunningApp.isOpen(scan.app) ? "\(scan.app.name) is open and will quit first. \(summary)" : summary
     }
 }

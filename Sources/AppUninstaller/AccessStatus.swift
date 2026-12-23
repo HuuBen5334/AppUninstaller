@@ -1,32 +1,30 @@
 import AppKit
 import SwiftUI
 
-struct AccessBanner: View {
+struct AccessStatus: View {
     let lacksFullDiskAccess: Bool
     let unreadable: [URL]
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "info.circle")
-                .accessibilityHidden(true)
+        HStack(spacing: Space.s) {
             Text(message)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 8)
+                .text(.meta, Ink.muted)
+                .lineLimit(2)
             Button("Open Settings", action: openSettings)
+                .buttonStyle(.link)
+                .text(.meta, Ink.accent)
                 .accessibilityHint("Opens Full Disk Access in System Settings")
+            Spacer(minLength: 0)
         }
-        .font(.callout)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.quaternary.opacity(0.5))
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
         .help(unreadable.map(\.path).joined(separator: "\n"))
     }
 
     private var message: String {
         lacksFullDiskAccess
-            ? "Some leftovers can't be found without Full Disk Access."
-            : "Some folders couldn't be read, so leftovers may be missing."
+            ? "Full Disk Access is off. Some leftovers may be missing."
+            : "\(unreadable.count) \(unreadable.count == 1 ? "folder" : "folders") couldn't be read. Some leftovers may be missing."
     }
 
     private func openSettings() {

@@ -17,9 +17,12 @@ import Testing
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
             .write(to: contents.appendingPathComponent("Info.plist"))
         let home = root.appendingPathComponent("Users/me")
-        for index in 0..<30 {
+        for index in 0..<20 {
             let folder = home.appendingPathComponent("Library/Caches/com.acme.Demo.part\(index)")
             try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        for name in ["Application Support/Demo", "Logs/Demo"] {
+            try files.createDirectory(at: home.appendingPathComponent("Library/\(name)"), withIntermediateDirectories: true)
         }
         let layout = FileSystemLayout(root: root, home: home)
         let app = try #require(AppFinder(layout: layout) { _ in CodeSignature() }.installedApps().first)
@@ -33,17 +36,39 @@ import Testing
         return UninstallReport(app: scan.app, entries: entries, stoppedAtApplication: false)
     }
 
-    private func overflow(_ detail: AppModel.Detail, size: NSSize) -> [String] {
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+    struct Setup: CustomTestStringConvertible, Sendable {
+        let name: String
+        let size: CGSize
+        var textScale: CGFloat = 1
+        var isDark = false
+        var detailOnly = false
+        var testDescription: String { name }
+    }
+
+    nonisolated static let setups = [
+        Setup(name: "smallest-dark", size: CGSize(width: 560, height: 360), isDark: true),
+        Setup(name: "default-light", size: CGSize(width: 900, height: 600)),
+        Setup(name: "default-dark", size: CGSize(width: 900, height: 600), isDark: true),
+        Setup(name: "ultrawide-light", size: CGSize(width: 1800, height: 700)),
+        Setup(name: "doubled-text-light", size: CGSize(width: 900, height: 600), textScale: 2),
+        Setup(name: "detail-320-dark", size: CGSize(width: 320, height: 480), isDark: true, detailOnly: true),
+    ]
+
+    private func overflow(_ state: String, _ detail: AppModel.Detail, _ setup: Setup) throws -> [String] {
+        let model = AppModel(detail: detail)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: setup.size), styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: ContentView(model: AppModel(detail: detail)))
+        window.appearance = NSAppearance(named: setup.isDark ? .darkAqua : .aqua)
+        let content = setup.detailOnly ? AnyView(DetailView(model: model)) : AnyView(ContentView(model: model))
+        let host = NSHostingView(rootView: content.environment(\.textScale, setup.textScale))
         host.sizingOptions = []
         window.contentView = host
-        window.setContentSize(size)
+        window.setContentSize(setup.size)
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         host.layoutSubtreeIfNeeded()
         defer { window.close() }
+        try saveSnapshot(of: window, name: "\(setup.name)-\(state)")
 
         var problems: [String] = []
         func visit(_ view: NSView) {
@@ -58,8 +83,19 @@ import Testing
         return problems
     }
 
-    @Test(arguments: [NSSize(width: 720, height: 440), NSSize(width: 900, height: 600)])
-    func everyStateFitsTheWindow(size: NSSize) throws {
+    /// Saves pictures for a person to look at when LAYOUT_SNAPSHOTS names a folder.
+    private func saveSnapshot(of window: NSWindow, name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["LAYOUT_SNAPSHOTS"] else { return }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let capture = Process()
+        capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        capture.arguments = ["-x", "-o", "-l\(window.windowNumber)", "\(folder)/\(name).png"]
+        try capture.run()
+        capture.waitUntilExit()
+    }
+
+    @Test(arguments: setups)
+    func everyStateFitsTheWindow(setup: Setup) throws {
         let scan = try sampleScan()
         let partlyUnreadable = ScanResult(
             app: scan.app, application: scan.application, leftovers: scan.leftovers,
@@ -68,12 +104,12 @@ import Testing
         let long = String(repeating: "The item could not be moved because access was denied. ", count: 4)
         let states: [(String, AppModel.Detail)] = [
             ("empty", .empty), ("scanning", .scanning(scan.app)), ("unavailable", .unavailable(scan.app)),
-            ("review", .review(scan)), ("partly unreadable", .review(partlyUnreadable)), ("quitting", .quitting(scan.app)), ("moving", .moving(scan.app)),
+            ("review", .review(scan)), ("unreadable", .review(partlyUnreadable)), ("moving", .moving(scan)),
             ("finished", .finished(report(scan, failure: nil))), ("failed", .finished(report(scan, failure: long))),
         ]
         for (name, state) in states {
-            let problems = overflow(state, size: size)
-            #expect(problems.isEmpty, "\(name) at \(size): \(problems)")
+            let problems = try overflow(name, state, setup)
+            #expect(problems.isEmpty, "\(name) in \(setup.name): \(problems)")
         }
     }
 }

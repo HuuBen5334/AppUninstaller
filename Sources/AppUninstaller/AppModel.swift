@@ -10,14 +10,15 @@ final class AppModel {
         case scanning(InstalledApp)
         case unavailable(InstalledApp)
         case review(ScanResult)
-        case quitting(InstalledApp)
-        case moving(InstalledApp)
+        case quitting(ScanResult)
+        case moving(ScanResult)
         case finished(UninstallReport)
     }
 
     private(set) var isLoading = true
     private(set) var detail: Detail
     private(set) var ticked: Set<FoundItem.ID> = []
+    var highlighted: FoundItem.ID?
     private(set) var lacksFullDiskAccess = false
     private(set) var appThatStayedOpen = ""
     var isConfirming = false
@@ -30,6 +31,7 @@ final class AppModel {
 
     init(detail: Detail = .empty) {
         self.detail = detail
+        if let scan { ticked = scan.preselected }
     }
 
     /// Every installed app except this one.
@@ -47,10 +49,25 @@ final class AppModel {
         }
     }
 
-    var isRemoving: Bool {
+    var isRemoving: Bool { removalStep != nil }
+
+    var removalStep: String? {
         switch detail {
-        case .quitting, .moving: true
-        default: false
+        case .quitting(let scan):
+            return "Quitting \(scan.app.name)"
+        case .moving(let scan):
+            let count = scan.selection(ticked).count
+            return "Moving \(count) \(count == 1 ? "item" : "items")"
+        default:
+            return nil
+        }
+    }
+
+    /// The files on screen, during review and while they are being moved.
+    var scan: ScanResult? {
+        switch detail {
+        case .review(let scan), .quitting(let scan), .moving(let scan): scan
+        default: nil
         }
     }
 
@@ -75,15 +92,31 @@ final class AppModel {
         if wasLacking, isGranted, review != nil, !isConfirming { startScan() }
     }
 
+    func isTicked(_ item: FoundItem) -> Bool {
+        item.reason == .application || ticked.contains(item.id)
+    }
+
     func setTicked(_ isTicked: Bool, _ item: FoundItem) {
         if isTicked { ticked.insert(item.id) } else { ticked.remove(item.id) }
+    }
+
+    /// Returns false when there is nothing to toggle.
+    func toggleHighlighted() -> Bool {
+        guard let item = review?.leftovers.first(where: { $0.id == highlighted }) else { return false }
+        setTicked(!isTicked(item), item)
+        return true
+    }
+
+    func showHighlightedInFinder() {
+        guard let highlighted else { return }
+        Finder.show(URL(fileURLWithPath: highlighted))
     }
 
     /// Removes exactly what `scan` showed, and only while it is still the one on screen.
     func remove(_ scan: ScanResult) {
         guard let review, review.app.id == scan.app.id else { return }
         isConfirming = false
-        detail = .quitting(scan.app)
+        detail = .quitting(scan)
         let selected = ticked
         Task { await remove(scan, selected: selected) }
     }
@@ -100,12 +133,13 @@ final class AppModel {
             isShowingQuitFailure = true
             return
         }
-        detail = .moving(scan.app)
+        detail = .moving(scan)
         let uninstaller = Uninstaller(trash: MacTrash(), unloadAgent: unloadLaunchAgent)
         let report = await offMain { uninstaller.uninstall(scan, selected: selected) }
 
         if !report.stoppedAtApplication { installed.removeAll { $0.id == scan.app.id } }
         selectedID = nil
+        highlighted = nil
         detail = .finished(report)
         await load()
     }
@@ -114,6 +148,7 @@ final class AppModel {
         scanTask?.cancel()
         isConfirming = false
         ticked = []
+        highlighted = nil
         guard let app = installed.first(where: { $0.id == selectedID }) else {
             detail = .empty
             return
@@ -131,7 +166,7 @@ final class AppModel {
                 detail = .unavailable(app)
                 return
             }
-            ticked = Set(result.leftovers.filter(\.isPreselected).map(\.id))
+            ticked = result.preselected
             detail = .review(result)
         }
     }

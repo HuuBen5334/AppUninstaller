@@ -2,99 +2,103 @@ import SwiftUI
 import UninstallerCore
 
 struct ReportView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var showsMoved = false
+
     let report: UninstallReport
+    let isCompact: Bool
     let dismiss: @MainActor () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             header
-            Divider()
+                .padding(Space.l)
             List {
                 if !report.failed.isEmpty {
-                    Section("Not moved") {
-                        ForEach(report.failed) { ReportRow(entry: $0) }
+                    Section {
+                        rows(report.failed)
+                    } header: {
+                        SectionTitle(title: "Not moved", items: report.failed.map(\.found))
                     }
                 }
                 if !report.removed.isEmpty {
-                    Section("Moved to the Trash") {
-                        ForEach(report.removed) { ReportRow(entry: $0) }
+                    Section {
+                        if showsMoved { rows(report.removed) }
+                    } header: {
+                        movedTitle
                     }
                 }
             }
             .listStyle(.inset)
-            Divider()
-            HStack {
-                Spacer()
-                Button("Back to Apps", action: dismiss)
-                    .keyboardShortcut(.defaultAction)
-                    .controlSize(.large)
-            }
-            .padding(16)
         }
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: report.failed.isEmpty ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .font(.largeTitle)
-                .foregroundStyle(report.failed.isEmpty ? .green : .orange)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+        let layout = isCompact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.m))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Space.m))
+        return layout {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
-                    .font(.title2.bold())
+                    .text(.focal)
+                    .lineLimit(3)
                     .accessibilityAddTraits(.isHeader)
-                Text(summary)
-                    .foregroundStyle(.secondary)
+                if let detail {
+                    Text(detail).text(.figure)
+                }
                 if report.needsRestart {
-                    Text("Restart your Mac to stop background items that may still be running.")
+                    Text("Restart your Mac to stop its background items.").text(.body, Ink.muted)
                 }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: dismiss) {
+                Text("Done").text(.heading, Ink.onAccent)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .keyboardShortcut(.defaultAction)
         }
-        .padding(16)
+    }
+
+    private var movedTitle: some View {
+        Button {
+            withAnimation(Motion.reveal(reduced: reduceMotion)) { showsMoved.toggle() }
+        } label: {
+            HStack(spacing: Space.s) {
+                Image(systemName: "chevron.right")
+                    .text(.meta, Ink.muted)
+                    .rotationEffect(showsMoved ? .degrees(90) : .zero)
+                    .accessibilityHidden(true)
+                SectionTitle(title: "Moved to Trash", items: report.removed.map(\.found))
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(showsMoved ? "Expanded" : "Collapsed")
+    }
+
+    private func rows(_ entries: [UninstallReport.Entry]) -> some View {
+        ForEach(entries) { entry in
+            FileRow(item: entry.found, isCompact: isCompact, failure: entry.failure) { EmptyView() }
+                .listRowSeparator(.hidden)
+        }
     }
 
     private var title: String {
-        report.stoppedAtApplication ? "\(report.app.name) was not removed" : "\(report.app.name) was removed"
+        report.stoppedAtApplication
+            ? "\(report.app.name) was not moved"
+            : "\(report.app.name) moved to Trash, \(report.removed.map(\.found).totalSize.fileSize)"
     }
 
-    private var summary: String {
-        if report.stoppedAtApplication {
-            return "The app couldn't be moved to the Trash, so its files were left alone."
-        }
-        let moved = report.removed.map(\.found).summary + " moved to the Trash."
-        return report.failed.isEmpty ? moved : moved + " \(report.failed.count) could not be moved."
+    private var detail: String? {
+        if report.stoppedAtApplication { return "Its other files were left in place." }
+        guard !report.failed.isEmpty else { return nil }
+        return report.failed.count == 1 ? "1 file could not be moved." : "\(report.failed.count) files could not be moved."
     }
 }
 
-private struct ReportRow: View {
-    let entry: UninstallReport.Entry
-
-    var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.found.url.lastPathComponent)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(entry.found.url.abbreviatedParent)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if case .failed(let reason) = entry.outcome {
-                    Text(reason)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                }
-            }
-            Spacer(minLength: 8)
-            Text(entry.found.size.fileSize)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 4)
-        .help(entry.found.url.path)
-        .accessibilityElement(children: .combine)
+private extension UninstallReport.Entry {
+    var failure: String? {
+        if case .failed(let reason) = outcome { reason } else { nil }
     }
 }
