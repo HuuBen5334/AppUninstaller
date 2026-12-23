@@ -18,15 +18,24 @@ public enum MatchReason: Hashable, Sendable {
     }
 }
 
-public struct FoundItem: Identifiable, Hashable, Sendable {
+/// A file or folder on screen that can go to the Trash.
+public protocol RemovableFile: Identifiable, Hashable, Sendable {
+    var item: RemovableItem { get }
+    var size: Int64 { get }
+}
+
+extension RemovableFile {
+    public var id: String { item.url.path }
+    public var url: URL { item.url }
+}
+
+public struct FoundItem: RemovableFile {
     public let item: RemovableItem
     public let category: Category
     public let reason: MatchReason
     public let sharedWith: [String]
     public let size: Int64
 
-    public var id: String { item.url.path }
-    public var url: URL { item.url }
     /// Certain matches start ticked. Name-only and shared files wait for the person to decide.
     public var isPreselected: Bool { reason != .name && sharedWith.isEmpty }
 }
@@ -64,11 +73,11 @@ public struct LeftoverScanner: Sendable {
             for url in names.map(location.url.appendingPathComponent) {
                 for (candidate, reason) in matches(url, in: location, app: app, others: others) {
                     guard found[candidate.path] == nil, let item = policy.leftover(candidate, of: app) else { continue }
-                    let mine = reason == .identifier ? identifierLength(candidate, app: app) ?? 0 : 0
+                    let mine = reason == .identifier ? app.identifierLength(of: candidate) ?? 0 : 0
                     let sharers = others.filter { other in
                         switch claims(candidate, in: location, app: other) {
                         case nil: false
-                        case .identifier: identifierLength(candidate, app: other) ?? 0 >= mine
+                        case .identifier: other.identifierLength(of: candidate) ?? 0 >= mine
                         default: true
                         }
                     }
@@ -91,58 +100,34 @@ public struct LeftoverScanner: Sendable {
     private func matches(_ url: URL, in location: SearchLocation, app: InstalledApp, others: [InstalledApp]) -> [(URL, MatchReason)] {
         if let reason = claims(url, in: location, app: app) {
             guard reason == .identifier else { return [(url, reason)] }
-            let mine = identifierLength(url, app: app) ?? 0
-            let closest = others.compactMap { identifierLength(url, app: $0) }.max() ?? 0
+            let mine = app.identifierLength(of: url) ?? 0
+            let closest = others.compactMap { $0.identifierLength(of: url) }.max() ?? 0
             return closest > mine ? [] : [(url, reason)]
         }
         guard location.matching.contains(.vendorFolder), let vendor = app.vendorKey,
               normalizedName(url.lastPathComponent) == vendor, fileKind(url) == .directory
         else { return [] }
-        return directoryEntries(url).filter { claimsInVendorFolder($0, app: app) }.map { ($0, .name) }
+        return directoryEntries(url).filter { app.claimsInVendorFolder($0) }.map { ($0, .name) }
     }
 
     private func claims(_ url: URL, in location: SearchLocation, app: InstalledApp) -> MatchReason? {
         let name = url.lastPathComponent
         let isDirectChild = url.deletingLastPathComponent().path == location.url.path
-        guard isDirectChild else { return claimsInVendorFolder(url, app: app) ? .name : nil }
+        guard isDirectChild else { return app.claimsInVendorFolder(url) ? .name : nil }
 
         let rules = location.matching
         if rules.contains(.launchItem) {
             if launchedProgram(url).map({ $0.hasPrefix(app.url.path + "/") && !$0.contains("/../") }) == true { return .launchesApp }
-            return identifierLength(url, app: app) == nil ? nil : .identifier
+            return app.identifierLength(of: url) == nil ? nil : .identifier
         }
         if rules.contains(.identifier) {
             if app.appGroups.contains(name) { return .appGroup }
-            if identifierLength(url, app: app) != nil { return .identifier }
+            if app.identifierLength(of: url) != nil { return .identifier }
         }
-        if rules.contains(.name), app.nameKeys.contains(nameKey(name)) { return .name }
+        if rules.contains(.name), app.nameKeys.contains(InstalledApp.nameKey(name)) { return .name }
         if rules.contains(.hiddenName), name.hasPrefix("."), app.nameKeys.contains(normalizedName(name)) { return .name }
         if rules.contains(.crashReport), isCrashReport(name, of: app) { return .name }
         return nil
-    }
-
-    private func claimsInVendorFolder(_ url: URL, app: InstalledApp) -> Bool {
-        guard let vendor = app.vendorKey, normalizedName(url.deletingLastPathComponent().lastPathComponent) == vendor else { return false }
-        let key = nameKey(url.lastPathComponent)
-        return app.nameKeys.contains(key) || (key.count >= 3 && app.nameKeys.contains(vendor + key))
-    }
-
-    private func identifierLength(_ url: URL, app: InstalledApp) -> Int? {
-        var name = IdentifierMatch.withoutGroupPrefix(url.lastPathComponent)
-        if UUID(uuidString: name) != nil {
-            let metadata = readPropertyList(url.appendingPathComponent(".com.apple.containermanagerd.metadata.plist"))
-            guard let id = metadata?["MCMMetadataIdentifier"] as? String else { return nil }
-            name = id
-        }
-        let ids = [app.bundleID].compactMap { $0 } + app.helperIDs
-        return ids.compactMap { IdentifierMatch.length(of: $0, in: name) }.max()
-    }
-
-    private func nameKey(_ fileName: String) -> String {
-        let removable = ["plist", "log", "savedstate", "plugin", "prefpane", "qlgenerator", "workflow", "service"]
-        let url = URL(fileURLWithPath: "/" + fileName)
-        let base = removable.contains(url.pathExtension.lowercased()) ? url.deletingPathExtension().lastPathComponent : fileName
-        return normalizedName(base)
     }
 
     private func launchedProgram(_ url: URL) -> String? {

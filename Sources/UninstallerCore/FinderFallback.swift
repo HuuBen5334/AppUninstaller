@@ -1,8 +1,8 @@
 import Foundation
 
-/// Tries each item directly, then hands the refused ones to Finder in one request.
+/// Tries each item directly, then hands the refused ones to Finder in one request, if there is a way to ask it.
 func moveToTrash(
-    _ items: [RemovableItem], directly: (URL) throws -> Void, throughFinder: ([URL]) -> String?
+    _ items: [RemovableItem], directly: (URL) throws -> Void, throughFinder: (([URL]) -> String?)?
 ) -> [RemovableItem: RemovalOutcome] {
     var outcomes: [RemovableItem: RemovalOutcome] = [:]
     var refused: [RemovableItem] = []
@@ -20,7 +20,7 @@ func moveToTrash(
             outcomes[item] = .failed(error.localizedDescription)
         }
     }
-    guard !refused.isEmpty else { return outcomes }
+    guard let throughFinder, !refused.isEmpty else { return outcomes }
 
     let problem = throughFinder(refused.map(\.url))
     for item in refused {

@@ -1,0 +1,88 @@
+import Foundation
+
+/// What the cleaner offers. The order is the order on screen: kinds that need a decision come first.
+public enum CleanupKind: CaseIterable, Sendable {
+    case oldDownload
+    case unknownCache
+    case appCache
+    case developerCache
+    case temporary
+    case partialDownload
+    case log
+
+    public var title: String {
+        switch self {
+        case .oldDownload: "Old downloads"
+        case .unknownCache: "Unrecognized caches"
+        case .appCache: "App caches"
+        case .developerCache: "Developer caches"
+        case .temporary: "Temporary files"
+        case .partialDownload: "Unfinished downloads"
+        case .log: "Logs and crash reports"
+        }
+    }
+
+    public var explanation: String {
+        switch self {
+        case .oldDownload: "Not opened, changed or added for 6 months"
+        case .unknownCache: "No installed app matches this cache"
+        case .appCache: "A cache the app can rebuild"
+        case .developerCache: "A cache the tool can download or build again"
+        case .temporary: "Unchanged for 7 days"
+        case .partialDownload: "A partial download, unchanged for 7 days"
+        case .log: "Unchanged for 30 days"
+        }
+    }
+
+    /// Kinds that start unticked, because only the person can tell whether the files matter.
+    public var needsDecision: Bool { self == .oldDownload || self == .unknownCache }
+
+    /// How long everything in an item must have been left alone, or nil when age does not matter.
+    var minimumAge: TimeInterval? {
+        let day: TimeInterval = 24 * 60 * 60
+        return switch self {
+        case .oldDownload: 183 * day
+        case .temporary, .partialDownload: 7 * day
+        case .log: 30 * day
+        case .unknownCache, .appCache, .developerCache: nil
+        }
+    }
+}
+
+/// The only folders the cleaner reads or removes from.
+public struct CleanupFolders: Sendable {
+    struct DeveloperCache: Sendable {
+        let url: URL
+        /// The app that must be closed before the cache can go.
+        var appID: String?
+    }
+
+    let home: URL
+    let caches: URL
+    let toolCaches: URL
+    let temporary: URL?
+    let logs: URL
+    let crashReports: URL
+    let downloads: URL
+    let developerCaches: [DeveloperCache]
+
+    init(home: URL, temporary: URL?) {
+        self.home = home
+        self.temporary = temporary
+        caches = home.appendingPathComponent("Library/Caches")
+        toolCaches = home.appendingPathComponent(".cache")
+        logs = home.appendingPathComponent("Library/Logs")
+        crashReports = logs.appendingPathComponent("DiagnosticReports")
+        downloads = home.appendingPathComponent("Downloads")
+        developerCaches = [
+            DeveloperCache(url: home.appendingPathComponent("Library/Developer/Xcode/DerivedData"), appID: "com.apple.dt.Xcode"),
+            DeveloperCache(url: caches.appendingPathComponent("Homebrew")),
+            DeveloperCache(url: caches.appendingPathComponent("pip")),
+            DeveloperCache(url: toolCaches.appendingPathComponent("uv")),
+            DeveloperCache(url: home.appendingPathComponent(".npm/_cacache")),
+        ]
+    }
+
+    /// Endings browsers give a download until it is complete.
+    static let partialDownloadEndings: Set<String> = ["crdownload", "download", "opdownload", "part"]
+}

@@ -1,15 +1,19 @@
 #if os(macOS)
 import Foundation
 
-/// Uses the normal Trash, and asks Finder for items that need an administrator password.
 public struct MacTrash: Trash {
-    public init() {}
+    let canAskForPassword: Bool
+
+    /// With `canAskForPassword`, items that need an administrator password are handed to Finder. Without, they stay in place.
+    public init(canAskForPassword: Bool) {
+        self.canAskForPassword = canAskForPassword
+    }
 
     public func move(_ items: [RemovableItem]) -> [RemovableItem: RemovalOutcome] {
         moveToTrash(
             items,
             directly: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
-            throughFinder: { askFinder(toDelete: $0.map(\.path)) }
+            throughFinder: canAskForPassword ? { askFinder(toDelete: $0.map(\.path)) } : nil
         )
     }
 
