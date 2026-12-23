@@ -2,7 +2,7 @@ import Foundation
 import UninstallerCore
 
 extension Int64 {
-    var fileSize: String { formatted(.byteCount(style: .file)) }
+    var fileSize: String { formatted(.byteCount(style: .file, spellsOutZero: false)) }
 }
 
 extension URL {
@@ -23,4 +23,16 @@ extension ScanResult {
 extension [FoundItem] {
     var totalSize: Int64 { reduce(0) { $0 + $1.size } }
     var summary: String { "\(totalSize.fileSize) in \(count) \(count == 1 ? "item" : "items")" }
+}
+
+extension FoundItem {
+    var sharing: String? {
+        sharedWith.isEmpty ? nil : "May also belong to \(sharedWith.formatted(.list(type: .and)))."
+    }
+
+    var spokenLabel: String {
+        [url.lastPathComponent, url.abbreviatedParent, reason.explanation, sharing, size.fileSize]
+            .compactMap { $0 }
+            .joined(separator: ", ")
+    }
 }

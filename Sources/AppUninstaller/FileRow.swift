@@ -10,6 +10,7 @@ struct FileRow<Leading: View>: View {
     let item: FoundItem
     let isCompact: Bool
     var failure: String?
+    var canShowInFinder = true
     @ViewBuilder let leading: Leading
 
     var body: some View {
@@ -36,13 +37,20 @@ struct FileRow<Leading: View>: View {
                 Button {
                     withAnimation(Motion.reveal(reduced: reduceMotion)) { isOpen.toggle() }
                 } label: {
-                    Image(systemName: "chevron.right")
-                        .text(.meta, Ink.muted)
-                        .rotationEffect(isOpen ? .degrees(90) : .zero)
+                    Caret(isOpen: isOpen)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isOpen ? "Hide details" : "Show details")
                 .accessibilityValue(item.url.lastPathComponent)
+            }
+            if isCompact, !item.isPreselected, item.reason != .application {
+                Text(item.url.abbreviatedParent)
+                    .text(.meta, Ink.muted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            if let sharing {
+                Text(sharing).text(.meta)
             }
             if let failure {
                 Text(failure)
@@ -52,25 +60,18 @@ struct FileRow<Leading: View>: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text("\(item.category.rawValue). \(item.reason.explanation).")
-                    if let sharing { Text(sharing) }
                     Text(item.url.path).textSelection(.enabled)
                 }
                 .text(.meta, Ink.muted)
             }
         }
         .help(item.url.path)
-        .contextMenu { ShowInFinderButton(url: item.url) }
+        .contextMenu {
+            if canShowInFinder {
+                Button("Show in Finder") { Finder.show(item.url) }
+            }
+        }
     }
 
-    private var sharing: String? {
-        item.sharedWith.isEmpty ? nil : "May also belong to \(item.sharedWith.formatted(.list(type: .and)))."
-    }
-}
-
-private struct ShowInFinderButton: View {
-    let url: URL
-
-    var body: some View {
-        Button("Show in Finder") { Finder.show(url) }
-    }
+    private var sharing: String? { item.sharing }
 }

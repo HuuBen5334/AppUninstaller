@@ -56,7 +56,7 @@ struct ReviewView: View {
             Button {
                 model.isConfirming = true
             } label: {
-                Text("Move to Trash…").text(.heading, Ink.onAccent)
+                Text("Move to Trash…").text(.heading, Ink.fromControl)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -71,7 +71,7 @@ struct ReviewView: View {
                 Section {
                     rows(uncertain)
                 } header: {
-                    SectionTitle(title: "Your decision: may belong to something else", items: uncertain)
+                    SectionTitle(title: "Check first", items: uncertain)
                 }
             }
             Section {
@@ -84,14 +84,14 @@ struct ReviewView: View {
             }
         }
         .listStyle(.inset)
-        .onKeyPress(.space) { model.toggleHighlighted() ? .handled : .ignored }
+        .onKeyPress(.space, phases: .down) { _ in model.toggleHighlighted() ? .handled : .ignored }
     }
 
     private func rows(_ items: [FoundItem]) -> some View {
         ForEach(items) { item in
             FileRow(item: item, isCompact: isCompact) {
                 Toggle(isOn: Binding(get: { model.isTicked(item) }, set: { model.setTicked($0, item) })) {
-                    Text(item.url.lastPathComponent)
+                    Text(item.spokenLabel)
                 }
                 .toggleStyle(.checkbox)
                 .labelsHidden()

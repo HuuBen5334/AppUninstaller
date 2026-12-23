@@ -28,7 +28,8 @@ enum Ink {
     static let primary = Color.primary
     static let muted = Color.secondary
     static let accent = Color.accentColor
-    static let onAccent = Color.white
+    /// Lets a button color its own label, which changes when the window is inactive.
+    static let fromControl: Color? = nil
     static let failure = Color(nsColor: .systemRed)
 }
 
@@ -73,17 +74,16 @@ extension EnvironmentValues {
 private struct TextRoleModifier: ViewModifier {
     @Environment(\.textScale) private var scale
     let role: TextRole
-    let ink: Color
+    let ink: Color?
 
     func body(content: Content) -> some View {
-        content
-            .font(.system(size: role.size * scale, weight: role.weight))
-            .foregroundStyle(ink)
+        let sized = content.font(.system(size: role.size * scale, weight: role.weight))
+        if let ink { sized.foregroundStyle(ink) } else { sized }
     }
 }
 
 extension View {
-    func text(_ role: TextRole, _ ink: Color = Ink.primary) -> some View {
+    func text(_ role: TextRole, _ ink: Color? = Ink.primary) -> some View {
         modifier(TextRoleModifier(role: role, ink: ink))
     }
 }

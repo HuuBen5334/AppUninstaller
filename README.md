@@ -6,6 +6,16 @@ It looks in `/Applications` and `~/Applications` (including one level of subfold
 
 The app is removed first. If that fails or is cancelled, its other files are left alone. Items that need an administrator password are handed to Finder, so macOS may ask you to allow App Uninstaller to control Finder. Launch agents you remove are unloaded first. Launch daemons and privileged helper tools may keep running until you restart.
 
+## Reviewing and results
+
+Files that need your decision are listed first, unticked. The app and the files matched to it follow.
+
+- The caret on a row shows why the file matched and its full path.
+- Show in Finder is in the right-click menu and on Shift-Command-R.
+- Space ticks or unticks the highlighted file. The app itself is always included.
+
+The result lists files that could not be moved first. Files that were moved are behind a caret.
+
 ## Build and run
 
 Needs macOS 14 or later and Swift 6 (Xcode 16 or later).
@@ -53,13 +63,24 @@ swift test
 
 The tests work on a fake disk in a temporary folder.
 
+## Changing the window
+
+Sizes, fonts and colors come from `Sources/AppUninstaller/DesignTokens.swift`. `swift test` fails on one-off values.
+
+The layout tests (macOS only) open every state at several sizes, in light and dark and with doubled text. To save pictures of them, name a folder in `LAYOUT_SNAPSHOTS`:
+
+```sh
+LAYOUT_SNAPSHOTS=/tmp/snapshots swift test
+```
+
 ## Layout
 
 | Path | Contents |
 | --- | --- |
 | `Sources/UninstallerCore` | Finding apps, matching leftovers, safety rules, removal |
 | `Sources/AppUninstaller` | The SwiftUI app (built on macOS only) |
-| `Tests/UninstallerCoreTests` | Tests for the core library |
+| `Tests/UninstallerCoreTests` | Tests for the core library and the design token rule |
+| `Tests/AppUninstallerTests` | Window layout tests (macOS only) |
 | `Support/Info.plist` | App bundle metadata |
 | `scripts/build-app.sh` | Builds and signs the `.app` |
 | `.github/workflows/ci.yml` | Tests and builds on macOS |

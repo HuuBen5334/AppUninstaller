@@ -4,6 +4,7 @@ import UninstallerCore
 struct ReportView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsMoved = false
+    @AccessibilityFocusState private var isTitleFocused: Bool
 
     let report: UninstallReport
     let isCompact: Bool
@@ -31,6 +32,10 @@ struct ReportView: View {
             }
             .listStyle(.inset)
         }
+        .onAppear {
+            isTitleFocused = true
+            AccessibilityNotification.Announcement([title, detail].compactMap { $0 }.joined(separator: ". ")).post()
+        }
     }
 
     private var header: some View {
@@ -43,6 +48,7 @@ struct ReportView: View {
                     .text(.focal)
                     .lineLimit(3)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($isTitleFocused)
                 if let detail {
                     Text(detail).text(.figure)
                 }
@@ -52,7 +58,7 @@ struct ReportView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: dismiss) {
-                Text("Done").text(.heading, Ink.onAccent)
+                Text("Done").text(.heading, Ink.fromControl)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -65,10 +71,7 @@ struct ReportView: View {
             withAnimation(Motion.reveal(reduced: reduceMotion)) { showsMoved.toggle() }
         } label: {
             HStack(spacing: Space.s) {
-                Image(systemName: "chevron.right")
-                    .text(.meta, Ink.muted)
-                    .rotationEffect(showsMoved ? .degrees(90) : .zero)
-                    .accessibilityHidden(true)
+                Caret(isOpen: showsMoved)
                 SectionTitle(title: "Moved to Trash", items: report.removed.map(\.found))
             }
             .contentShape(.rect)
@@ -79,7 +82,7 @@ struct ReportView: View {
 
     private func rows(_ entries: [UninstallReport.Entry]) -> some View {
         ForEach(entries) { entry in
-            FileRow(item: entry.found, isCompact: isCompact, failure: entry.failure) { EmptyView() }
+            FileRow(item: entry.found, isCompact: isCompact, failure: entry.failure, canShowInFinder: entry.failure != nil) { EmptyView() }
                 .listRowSeparator(.hidden)
         }
     }
