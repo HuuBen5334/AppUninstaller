@@ -17,6 +17,7 @@ struct ContentView: View {
             await model.load()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.cleanup.refreshOpenApps()
             Task { await model.checkFullDiskAccess() }
         }
         .confirmationDialog(

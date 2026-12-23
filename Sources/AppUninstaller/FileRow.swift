@@ -1,13 +1,23 @@
 import SwiftUI
 import UninstallerCore
 
+struct FileRowContent {
+    let url: URL
+    let size: Int64
+    /// Always on screen, for something to know before ticking.
+    var note: String?
+    /// Behind the caret, above the full path.
+    let details: String
+    var showsFolderWhenCompact = false
+}
+
 /// One line of the file table. The caret opens the reason and the full path.
 struct FileRow<Leading: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.textScale) private var textScale
     @State private var isOpen = false
 
-    let item: FoundItem
+    let file: FileRowContent
     let isCompact: Bool
     var failure: String?
     var canShowInFinder = true
@@ -17,19 +27,19 @@ struct FileRow<Leading: View>: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
                 leading
-                Text(item.url.lastPathComponent)
+                Text(file.url.lastPathComponent)
                     .text(.body)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !isCompact {
-                    Text(item.url.abbreviatedParent)
+                    Text(file.url.abbreviatedParent)
                         .text(.meta, Ink.muted)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text(item.size.fileSize)
+                Text(file.size.fileSize)
                     .text(.meta, Ink.muted)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -41,16 +51,16 @@ struct FileRow<Leading: View>: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isOpen ? "Hide details" : "Show details")
-                .accessibilityValue(item.url.lastPathComponent)
+                .accessibilityValue(file.url.lastPathComponent)
             }
-            if isCompact, !item.isPreselected, item.reason != .application {
-                Text(item.url.abbreviatedParent)
+            if isCompact, file.showsFolderWhenCompact {
+                Text(file.url.abbreviatedParent)
                     .text(.meta, Ink.muted)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            if let sharing {
-                Text(sharing).text(.meta)
+            if let note = file.note {
+                Text(note).text(.meta)
             }
             if let failure {
                 Text(failure)
@@ -59,19 +69,17 @@ struct FileRow<Leading: View>: View {
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("\(item.category.rawValue). \(item.reason.explanation).")
-                    Text(item.url.path).textSelection(.enabled)
+                    Text(file.details)
+                    Text(file.url.path).textSelection(.enabled)
                 }
                 .text(.meta, Ink.muted)
             }
         }
-        .help(item.url.path)
+        .help(file.url.path)
         .contextMenu {
             if canShowInFinder {
-                Button("Show in Finder") { Finder.show(item.url) }
+                Button("Show in Finder") { Finder.show(file.url) }
             }
         }
     }
-
-    private var sharing: String? { item.sharing }
 }
