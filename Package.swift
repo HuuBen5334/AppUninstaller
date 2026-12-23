@@ -12,4 +12,5 @@ let package = Package(
 
 #if os(macOS)
 package.targets.append(.executableTarget(name: "AppUninstaller", dependencies: ["UninstallerCore"]))
+package.targets.append(.testTarget(name: "AppUninstallerTests", dependencies: ["AppUninstaller", "UninstallerCore"]))
 #endif

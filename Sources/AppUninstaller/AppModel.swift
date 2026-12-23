@@ -16,7 +16,7 @@ final class AppModel {
     }
 
     private(set) var isLoading = true
-    private(set) var detail = Detail.empty
+    private(set) var detail: Detail
     private(set) var ticked: Set<FoundItem.ID> = []
     private(set) var lacksFullDiskAccess = false
     private(set) var appThatStayedOpen = ""
@@ -27,6 +27,10 @@ final class AppModel {
     private var selectedID: InstalledApp.ID?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     private let layout = FileSystemLayout.current()
+
+    init(detail: Detail = .empty) {
+        self.detail = detail
+    }
 
     /// Every installed app except this one.
     var apps: [InstalledApp] {
