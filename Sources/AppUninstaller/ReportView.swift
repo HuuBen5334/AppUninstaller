@@ -49,7 +49,6 @@ struct ReportView: View {
                     Text("Restart your Mac to stop background items that may still be running.")
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             Spacer()
         }
         .padding(16)

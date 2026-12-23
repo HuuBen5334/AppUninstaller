@@ -61,10 +61,14 @@ import Testing
     @Test(arguments: [NSSize(width: 720, height: 440), NSSize(width: 900, height: 600)])
     func everyStateFitsTheWindow(size: NSSize) throws {
         let scan = try sampleScan()
+        let partlyUnreadable = ScanResult(
+            app: scan.app, application: scan.application, leftovers: scan.leftovers,
+            unreadable: [URL(fileURLWithPath: "/Library/Caches")]
+        )
         let long = String(repeating: "The item could not be moved because access was denied. ", count: 4)
         let states: [(String, AppModel.Detail)] = [
             ("empty", .empty), ("scanning", .scanning(scan.app)), ("unavailable", .unavailable(scan.app)),
-            ("review", .review(scan)), ("quitting", .quitting(scan.app)), ("moving", .moving(scan.app)),
+            ("review", .review(scan)), ("partly unreadable", .review(partlyUnreadable)), ("quitting", .quitting(scan.app)), ("moving", .moving(scan.app)),
             ("finished", .finished(report(scan, failure: nil))), ("failed", .finished(report(scan, failure: long))),
         ]
         for (name, state) in states {
