@@ -25,5 +25,7 @@ public struct CodeSignature: Sendable {
         let groups = entitlements["com.apple.security.application-groups"] as? [String] ?? []
         return CodeSignature(appGroups: Set(groups))
     }
+    #else
+    public static func read(_ bundle: URL) -> CodeSignature { CodeSignature() }
     #endif
 }

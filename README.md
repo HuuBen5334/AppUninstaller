@@ -1,0 +1,65 @@
+# App Uninstaller
+
+A small macOS app that lists your installed applications and removes the one you pick, together with the files it left elsewhere on disk. You review what was found, then it is moved to the Trash.
+
+It looks in `/Applications` and `~/Applications` (including one level of subfolders), then searches places such as `~/Library`, `/Library`, hidden folders in your home folder, and per-user cache and temporary folders.
+
+The app is removed first. If that fails or is cancelled, its other files are left alone. Items that need an administrator password are handed to Finder, so macOS may ask you to allow App Uninstaller to control Finder. Launch agents you remove are unloaded first. Launch daemons and privileged helper tools may keep running until you restart.
+
+## Build and run
+
+Needs macOS 14 or later and Swift 6 (Xcode 16 or later).
+
+```sh
+scripts/build-app.sh
+open "build/App Uninstaller.app"
+```
+
+## Full Disk Access
+
+macOS hides some folders from apps. To let App Uninstaller read them, open System Settings, go to Privacy & Security, then Full Disk Access, and add `build/App Uninstaller.app`. Quit and reopen the app afterwards. Without it, the search can miss files.
+
+The build is ad-hoc signed, so macOS may treat each rebuild as a new app. You may need to remove the old entry and grant access again.
+
+## How matching works
+
+| Found because | Ticked at first |
+| --- | --- |
+| The name matches the app's bundle ID, or the ID of one of its own helpers | Yes |
+| It is one of the app groups in the app's code signature | Yes |
+| It is a launch agent or daemon that starts a program inside the app | Yes |
+| Only the name matches (app name, a vendor folder such as `Google/Chrome`, or a crash report) | No |
+| Another installed app also claims it, whatever the reason | No |
+
+If another installed app has a longer, closer ID match for an item, the item is not listed. Items with `com.apple.` in their name are only listed for an Apple app whose ID matches. Folders that macOS or your own tools rely on, such as `~/.ssh` or `Keychains`, are never offered.
+
+Check unticked items before you tick them. They may belong to something else.
+
+## What it does not do
+
+- Remove the apps that are part of macOS.
+- Watch installations to record what they add.
+- Clean junk or files of apps that are already gone.
+- Update Homebrew's records. For a cask, use `brew uninstall` instead or as well.
+- Remove installer receipts.
+
+It can miss files that carry neither the app's ID nor its name.
+
+## Tests
+
+```sh
+swift test
+```
+
+The tests work on a fake disk in a temporary folder.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `Sources/UninstallerCore` | Finding apps, matching leftovers, safety rules, removal |
+| `Sources/AppUninstaller` | The SwiftUI app (built on macOS only) |
+| `Tests/UninstallerCoreTests` | Tests for the core library |
+| `Support/Info.plist` | App bundle metadata |
+| `scripts/build-app.sh` | Builds and signs the `.app` |
+| `.github/workflows/ci.yml` | Tests and builds on macOS |

@@ -1,0 +1,134 @@
+import Foundation
+import Observation
+import UninstallerCore
+
+@MainActor
+@Observable
+final class AppModel {
+    enum Detail {
+        case empty
+        case scanning(InstalledApp)
+        case unavailable(InstalledApp)
+        case review(ScanResult)
+        case quitting(InstalledApp)
+        case moving(InstalledApp)
+        case finished(UninstallReport)
+    }
+
+    private(set) var isLoading = true
+    private(set) var detail = Detail.empty
+    private(set) var ticked: Set<FoundItem.ID> = []
+    private(set) var lacksFullDiskAccess = false
+    private(set) var appThatStayedOpen = ""
+    var isConfirming = false
+    var isShowingQuitFailure = false
+
+    private var installed: [InstalledApp] = []
+    private var selectedID: InstalledApp.ID?
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    private let layout = FileSystemLayout.current()
+
+    /// Every installed app except this one.
+    var apps: [InstalledApp] {
+        guard let ownID = Bundle.main.bundleIdentifier else { return installed }
+        return installed.filter { $0.bundleID != ownID }
+    }
+
+    var selection: InstalledApp.ID? {
+        get { selectedID }
+        set {
+            guard !isRemoving, newValue != selectedID else { return }
+            selectedID = newValue
+            startScan()
+        }
+    }
+
+    var isRemoving: Bool {
+        switch detail {
+        case .quitting, .moving: true
+        default: false
+        }
+    }
+
+    var review: ScanResult? {
+        if case .review(let scan) = detail { scan } else { nil }
+    }
+
+    func load() async {
+        isLoading = true
+        let finder = AppFinder(layout: layout, signature: CodeSignature.read)
+        installed = await offMain { finder.installedApps() }
+        isLoading = false
+        if let selectedID, !installed.contains(where: { $0.id == selectedID }) { selection = nil }
+    }
+
+    func checkFullDiskAccess() async {
+        let database = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db").path
+        let isGranted = await offMain { FileHandle(forReadingAtPath: database) != nil }
+        let wasLacking = lacksFullDiskAccess
+        lacksFullDiskAccess = !isGranted
+        if wasLacking, isGranted, review != nil, !isConfirming { startScan() }
+    }
+
+    func setTicked(_ isTicked: Bool, _ item: FoundItem) {
+        if isTicked { ticked.insert(item.id) } else { ticked.remove(item.id) }
+    }
+
+    /// Removes exactly what `scan` showed, and only while it is still the one on screen.
+    func remove(_ scan: ScanResult) {
+        guard let review, review.app.id == scan.app.id else { return }
+        isConfirming = false
+        detail = .quitting(scan.app)
+        let selected = ticked
+        Task { await remove(scan, selected: selected) }
+    }
+
+    func dismissReport() {
+        guard case .finished = detail else { return }
+        detail = .empty
+    }
+
+    private func remove(_ scan: ScanResult, selected: Set<FoundItem.ID>) async {
+        guard await RunningApp.quit(scan.app) else {
+            detail = .review(scan)
+            appThatStayedOpen = scan.app.name
+            isShowingQuitFailure = true
+            return
+        }
+        detail = .moving(scan.app)
+        let uninstaller = Uninstaller(trash: MacTrash(), unloadAgent: unloadLaunchAgent)
+        let report = await offMain { uninstaller.uninstall(scan, selected: selected) }
+
+        if !report.stoppedAtApplication { installed.removeAll { $0.id == scan.app.id } }
+        selectedID = nil
+        detail = .finished(report)
+        await load()
+    }
+
+    private func startScan() {
+        scanTask?.cancel()
+        isConfirming = false
+        ticked = []
+        guard let app = installed.first(where: { $0.id == selectedID }) else {
+            detail = .empty
+            return
+        }
+        detail = .scanning(app)
+        let scanner = LeftoverScanner(layout: layout)
+        let installed = installed
+        scanTask = Task {
+            // Holding an arrow key passes over many apps. Scan only the one it stops on.
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            let result = await offMain { scanner.scan(app, installed: installed) }
+            guard !Task.isCancelled else { return }
+            guard let result else {
+                detail = .unavailable(app)
+                return
+            }
+            ticked = Set(result.leftovers.filter(\.isPreselected).map(\.id))
+            detail = .review(result)
+        }
+    }
+}

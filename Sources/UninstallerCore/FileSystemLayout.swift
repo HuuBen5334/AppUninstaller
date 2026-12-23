@@ -3,11 +3,14 @@ import Foundation
 /// Where apps live and where they leave files. Tests point this at a temporary folder.
 public struct FileSystemLayout: Sendable {
     public let applicationFolders: [URL]
+    /// Never listed for removal, but their files are not up for grabs either.
+    let systemApplicationFolders: [URL]
     public let locations: [SearchLocation]
     public let userLaunchAgents: URL
 
     public init(root: URL, home: URL, temporaryFolders: [URL] = []) {
         applicationFolders = [root.appendingPathComponent("Applications"), home.appendingPathComponent("Applications")]
+        systemApplicationFolders = ["System/Applications", "System/Library/CoreServices"].map(root.appendingPathComponent)
         let user = home.appendingPathComponent("Library")
         let system = root.appendingPathComponent("Library")
         userLaunchAgents = user.appendingPathComponent("LaunchAgents")

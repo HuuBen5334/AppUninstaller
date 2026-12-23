@@ -6,28 +6,11 @@ public struct MacTrash: Trash {
     public init() {}
 
     public func move(_ items: [RemovableItem]) -> [RemovableItem: RemovalOutcome] {
-        var outcomes: [RemovableItem: RemovalOutcome] = [:]
-        var refused: [RemovableItem] = []
-        for item in items {
-            do {
-                try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
-                outcomes[item] = .movedToTrash
-            } catch {
-                refused.append(item)
-                outcomes[item] = .failed(error.localizedDescription)
-            }
-        }
-        guard !refused.isEmpty else { return outcomes }
-
-        let problem = askFinder(toDelete: refused.map(\.url.path))
-        for item in refused {
-            if fileKind(item.url) == nil {
-                outcomes[item] = .movedToTrash
-            } else if let problem {
-                outcomes[item] = .failed(problem)
-            }
-        }
-        return outcomes
+        moveToTrash(
+            items,
+            directly: { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
+            throughFinder: { askFinder(toDelete: $0.map(\.path)) }
+        )
     }
 
     private func askFinder(toDelete paths: [String]) -> String? {
@@ -42,7 +25,12 @@ public struct MacTrash: Trash {
             end timeout
         end run
         """
-        return runTool("/usr/bin/osascript", ["-e", script] + paths)
+        guard let problem = runTool("/usr/bin/osascript", ["-e", script] + paths) else { return nil }
+        if problem.contains("(-128)") { return "The password prompt was cancelled." }
+        if problem.contains("(-1743)") {
+            return "App Uninstaller isn't allowed to control Finder. Allow it in System Settings, Privacy & Security, Automation."
+        }
+        return problem
     }
 }
 

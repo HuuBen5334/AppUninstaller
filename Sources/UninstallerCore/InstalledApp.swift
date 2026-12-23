@@ -15,7 +15,7 @@ public struct InstalledApp: Identifiable, Hashable, Sendable {
     let executableName: String?
 
     public var id: String { url.path }
-    public var isFromApple: Bool { bundleID?.lowercased().hasPrefix("com.apple.") ?? false }
+    public var isFromApple: Bool { Self.isAppleID(bundleID) }
 
     var vendorKey: String? {
         guard let parts = bundleID?.split(separator: "."), parts.count >= 3 else { return nil }
@@ -54,9 +54,13 @@ extension InstalledApp {
         self.nameKeys = Set(names.map(normalizedName)).filter { $0.count >= 3 && !Self.genericNames.contains($0) }
 
         let privileged = (info["SMPrivilegedExecutables"] as? [String: Any]).map { Set($0.keys) } ?? []
-        self.helperIDs = privileged.union(Self.embeddedIDs(in: url, vendorOf: idParts))
-        let isApple = bundleID?.lowercased().hasPrefix("com.apple.") ?? false
+        let isApple = Self.isAppleID(bundleID)
+        self.helperIDs = privileged.filter { isApple || !Self.isAppleID($0) }.union(Self.embeddedIDs(in: url, vendorOf: idParts))
         self.appGroups = isApple ? [] : signature(url).appGroups
+    }
+
+    private static func isAppleID(_ id: String?) -> Bool {
+        id?.lowercased().hasPrefix("com.apple.") ?? false
     }
 
     private static func infoPlist(of bundle: URL) -> [String: Any]? {

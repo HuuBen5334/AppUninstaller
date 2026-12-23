@@ -48,14 +48,18 @@ final class Sandbox {
     func library(_ path: String) throws { try file("Users/me/Library/" + path) }
 
     func apps() -> [InstalledApp] {
+        AppFinder(layout: layout, signature: signature).installedApps()
+    }
+
+    private var signature: @Sendable (URL) -> CodeSignature {
         let groups = groups
-        return AppFinder(layout: layout) { CodeSignature(appGroups: groups[$0.path] ?? []) }.installedApps()
+        return { CodeSignature(appGroups: groups[$0.resolvingSymlinksInPath().path] ?? []) }
     }
 
     func scan(_ name: String) throws -> ScanResult {
         let all = apps()
         let app = try #require(all.first { $0.name == name })
-        return try #require(LeftoverScanner(layout: layout).scan(app, installed: all))
+        return try #require(LeftoverScanner(layout: layout, signature: signature).scan(app, installed: all))
     }
 
     func relative(_ items: [FoundItem]) -> Set<String> {

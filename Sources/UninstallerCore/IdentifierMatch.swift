@@ -3,6 +3,9 @@ import Foundation
 enum IdentifierMatch {
     private static let fileSuffixes: Set<String> = ["plist", "savedstate", "binarycookies", "sfl", "sfl2", "sfl3", "sfl4", "log"]
 
+    /// Editions that ship as separate apps next to the main one, such as `com.google.Chrome.canary`.
+    private static let releaseChannels: Set<String> = ["alpha", "beta", "canary", "ce", "dev", "nightly", "preview"]
+
     /// How much of `fileName` the identifier accounts for, or nil when they are unrelated.
     /// `com.a.app` owns `com.a.app` and `com.a.app.helper.plist`, never `com.a.apple`.
     static func length(of identifier: String, in fileName: String) -> Int? {
@@ -12,6 +15,7 @@ enum IdentifierMatch {
         if name == id { return id.count }
         guard name.hasPrefix(id + ".") else { return nil }
         let rest = name.dropFirst(id.count + 1)
+        guard !releaseChannels.contains(String(rest.prefix { $0 != "." })) else { return nil }
         let isSpecific = id.split(separator: ".").count >= 3
         return isSpecific || fileSuffixes.contains(String(rest)) ? id.count : nil
     }

@@ -42,15 +42,17 @@ public struct ScanResult: Sendable {
 public struct LeftoverScanner: Sendable {
     let layout: FileSystemLayout
     let policy: RemovalPolicy
+    let finder: AppFinder
 
-    public init(layout: FileSystemLayout) {
+    public init(layout: FileSystemLayout, signature: @escaping @Sendable (URL) -> CodeSignature = CodeSignature.read) {
         self.layout = layout
+        self.finder = AppFinder(layout: layout, signature: signature)
         self.policy = RemovalPolicy(layout: layout)
     }
 
     public func scan(_ app: InstalledApp, installed: [InstalledApp]) -> ScanResult? {
         guard let bundle = policy.application(app) else { return nil }
-        let others = installed.filter { $0.id != app.id }
+        let others = installed.filter { $0.id != app.id } + finder.unlistedApps(besides: installed + [app])
         var found: [String: FoundItem] = [:]
         var unreadable: [URL] = []
 
@@ -62,7 +64,14 @@ public struct LeftoverScanner: Sendable {
             for url in names.map(location.url.appendingPathComponent) {
                 for (candidate, reason) in matches(url, in: location, app: app, others: others) {
                     guard found[candidate.path] == nil, let item = policy.leftover(candidate, of: app) else { continue }
-                    let sharers = others.filter { claims(candidate, in: location, app: $0) != nil }
+                    let mine = reason == .identifier ? identifierLength(candidate, app: app) ?? 0 : 0
+                    let sharers = others.filter { other in
+                        switch claims(candidate, in: location, app: other) {
+                        case nil: false
+                        case .identifier: identifierLength(candidate, app: other) ?? 0 >= mine
+                        default: true
+                        }
+                    }
                     found[candidate.path] = FoundItem(
                         item: item, category: location.category, reason: reason,
                         sharedWith: sharers.map(\.name), size: diskUsage(candidate)
@@ -99,7 +108,7 @@ public struct LeftoverScanner: Sendable {
 
         let rules = location.matching
         if rules.contains(.launchItem) {
-            if launchedProgram(url).map({ $0.hasPrefix(app.url.path + "/") }) == true { return .launchesApp }
+            if launchedProgram(url).map({ $0.hasPrefix(app.url.path + "/") && !$0.contains("/../") }) == true { return .launchesApp }
             return identifierLength(url, app: app) == nil ? nil : .identifier
         }
         if rules.contains(.identifier) {

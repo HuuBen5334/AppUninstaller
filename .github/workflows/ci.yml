@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check Swift version
+        run: |
+          swift --version
+          swift --version | grep -Eq 'Swift version 6\.'
+
+      - name: Test
+        run: swift test
+
+      - name: Build app
+        run: scripts/build-app.sh
+
+      - name: Check that the app stays running
+        run: |
+          "build/App Uninstaller.app/Contents/MacOS/AppUninstaller" &
+          pid=$!
+          sleep 5
+          kill -0 "$pid"
+          kill "$pid"
+
+      - name: Zip app
+        run: ditto -c -k --keepParent "build/App Uninstaller.app" build/AppUninstaller.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AppUninstaller
+          path: build/AppUninstaller.zip
+          if-no-files-found: error
