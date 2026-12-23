@@ -7,18 +7,23 @@ struct AppListView: View {
 
     var body: some View {
         let apps = matchingApps
-        List(apps, selection: $model.selection) { app in
-            HStack(spacing: Space.s) {
-                AppIcon(path: app.url.path, size: Size.listIcon)
-                Text(app.name)
+        List(selection: $model.selection) {
+            if !isSearching {
+                Text("Clean up")
                     .text(.body)
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    .help("Find caches, temporary files, old logs and old downloads")
+                    .tag(AppModel.SidebarItem.cleanup)
             }
-            .help(app.url.path)
-            .accessibilityElement(children: .combine)
+            Section {
+                ForEach(apps) { app in
+                    row(app).tag(AppModel.SidebarItem.app(app.id))
+                }
+            } header: {
+                Text("Apps").text(.meta, Ink.muted)
+            }
         }
-        .disabled(model.isRemoving)
+        .disabled(model.isBusy)
         .searchable(text: $query, placement: .sidebar, prompt: "Search apps")
         .overlay {
             if apps.isEmpty {
@@ -33,8 +38,22 @@ struct AppListView: View {
         }
     }
 
+    private func row(_ app: InstalledApp) -> some View {
+        HStack(spacing: Space.s) {
+            AppIcon(path: app.url.path, size: Size.listIcon)
+            Text(app.name)
+                .text(.body)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .help(app.url.path)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var searchText: String { query.trimmingCharacters(in: .whitespaces) }
+    private var isSearching: Bool { !searchText.isEmpty }
+
     private var matchingApps: [InstalledApp] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? model.apps : model.apps.filter { $0.name.localizedStandardContains(text) }
+        isSearching ? model.apps.filter { $0.name.localizedStandardContains(searchText) } : model.apps
     }
 }

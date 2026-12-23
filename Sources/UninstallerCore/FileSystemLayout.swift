@@ -7,13 +7,16 @@ public struct FileSystemLayout: Sendable {
     let systemApplicationFolders: [URL]
     public let locations: [SearchLocation]
     public let userLaunchAgents: URL
+    public let cleanup: CleanupFolders
 
-    public init(root: URL, home: URL, temporaryFolders: [URL] = []) {
+    /// macOS gives each account a cache folder and a temporary folder of its own, outside the home folder.
+    public init(root: URL, home: URL, accountCaches: URL? = nil, accountTemporary: URL? = nil) {
         applicationFolders = [root.appendingPathComponent("Applications"), home.appendingPathComponent("Applications")]
         systemApplicationFolders = ["System/Applications", "System/Library/CoreServices"].map(root.appendingPathComponent)
         let user = home.appendingPathComponent("Library")
         let system = root.appendingPathComponent("Library")
         userLaunchAgents = user.appendingPathComponent("LaunchAgents")
+        cleanup = CleanupFolders(home: home, temporary: accountTemporary)
 
         func make(_ base: URL, _ path: String, _ category: Category, _ matching: SearchLocation.Matching) -> SearchLocation {
             SearchLocation(url: path.isEmpty ? base : base.appendingPathComponent(path), category: category, matching: matching)
@@ -59,12 +62,12 @@ public struct FileSystemLayout: Sendable {
             make(system, "Internet Plug-Ins", .plugIns, [.identifier, .name]),
             make(system, "PreferencePanes", .plugIns, [.identifier, .name]),
             make(system, "QuickLook", .plugIns, [.identifier, .name]),
-        ] + temporaryFolders.map { SearchLocation(url: $0, category: .caches, matching: .identifier) }
+        ] + [accountCaches, accountTemporary].compactMap { $0 }.map { SearchLocation(url: $0, category: .caches, matching: .identifier) }
     }
 
     #if os(macOS)
     public static func current() -> FileSystemLayout {
-        let temporary = [_CS_DARWIN_USER_CACHE_DIR, _CS_DARWIN_USER_TEMP_DIR].compactMap { name -> URL? in
+        func accountFolder(_ name: Int32) -> URL? {
             var buffer = [UInt8](repeating: 0, count: 1024)
             let length = buffer.withUnsafeMutableBytes {
                 confstr(name, $0.baseAddress?.assumingMemoryBound(to: CChar.self), $0.count)
@@ -75,7 +78,8 @@ public struct FileSystemLayout: Sendable {
         return FileSystemLayout(
             root: URL(fileURLWithPath: "/"),
             home: FileManager.default.homeDirectoryForCurrentUser,
-            temporaryFolders: temporary
+            accountCaches: accountFolder(_CS_DARWIN_USER_CACHE_DIR),
+            accountTemporary: accountFolder(_CS_DARWIN_USER_TEMP_DIR)
         )
     }
     #endif

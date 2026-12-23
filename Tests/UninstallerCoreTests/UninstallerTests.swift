@@ -217,7 +217,7 @@ private final class FakeTrash: Trash, @unchecked Sendable {
     @Test func realTrashRemovesAThrowawayAppAndItsTraces() throws {
         let (disk, scan) = try scan()
         try disk.library("Preferences/com.other.App.plist")
-        let report = Uninstaller(trash: MacTrash(), unloadAgent: { _ in }).uninstall(scan, selected: Set(scan.leftovers.map(\.id)))
+        let report = Uninstaller(trash: MacTrash(canAskForPassword: true), unloadAgent: { _ in }).uninstall(scan, selected: Set(scan.leftovers.map(\.id)))
         #expect(report.failed.isEmpty)
         #expect(disk.apps().isEmpty)
         #expect(!FileManager.default.fileExists(atPath: disk.home.path + "/Library/Caches/com.acme.Demo"))

@@ -14,7 +14,7 @@ struct AppUninstallerApp: App {
             CommandGroup(after: .newItem) {
                 Button("Show in Finder", action: model.showHighlightedInFinder)
                     .keyboardShortcut("r", modifiers: [.command, .shift])
-                    .disabled(model.highlighted == nil)
+                    .disabled(model.highlightedURL == nil)
             }
         }
     }

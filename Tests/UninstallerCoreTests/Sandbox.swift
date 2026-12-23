@@ -13,7 +13,7 @@ final class Sandbox {
         root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
             .appendingPathComponent("AppUninstallerTests-\(UUID().uuidString)")
         home = root.appendingPathComponent("Users/me")
-        layout = FileSystemLayout(root: root, home: home, temporaryFolders: [root.appendingPathComponent("var/C")])
+        layout = FileSystemLayout(root: root, home: home, accountCaches: root.appendingPathComponent("var/C"), accountTemporary: root.appendingPathComponent("var/T"))
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
     }
 

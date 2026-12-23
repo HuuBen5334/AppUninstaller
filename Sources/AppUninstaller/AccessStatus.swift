@@ -23,8 +23,8 @@ struct AccessStatus: View {
 
     private var message: String {
         lacksFullDiskAccess
-            ? "Full Disk Access is off. Some leftovers may be missing."
-            : "\(unreadable.count) \(unreadable.count == 1 ? "folder" : "folders") couldn't be read. Some leftovers may be missing."
+            ? "Full Disk Access is off. Some files may be missing."
+            : "\(unreadable.count) \(unreadable.count == 1 ? "folder" : "folders") couldn't be read. Some files may be missing."
     }
 
     private func openSettings() {

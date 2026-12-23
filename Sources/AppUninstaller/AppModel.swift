@@ -15,6 +15,12 @@ final class AppModel {
         case finished(UninstallReport)
     }
 
+    enum SidebarItem: Hashable {
+        case cleanup
+        case app(InstalledApp.ID)
+    }
+
+    let cleanup: CleanupModel
     private(set) var isLoading = true
     private(set) var detail: Detail
     private(set) var ticked: Set<FoundItem.ID> = []
@@ -25,13 +31,20 @@ final class AppModel {
     var isShowingQuitFailure = false
 
     private var installed: [InstalledApp] = []
-    private var selectedID: InstalledApp.ID?
+    private var shown: SidebarItem?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     private let layout = FileSystemLayout.current()
 
     init(detail: Detail = .empty) {
         self.detail = detail
+        cleanup = CleanupModel()
         if let scan { ticked = scan.preselected }
+    }
+
+    init(cleanup: CleanupModel) {
+        self.cleanup = cleanup
+        detail = .empty
+        shown = .cleanup
     }
 
     /// Every installed app except this one.
@@ -40,16 +53,23 @@ final class AppModel {
         return installed.filter { $0.bundleID != ownID }
     }
 
-    var selection: InstalledApp.ID? {
-        get { selectedID }
+    var selection: SidebarItem? {
+        get { shown }
         set {
-            guard !isRemoving, newValue != selectedID else { return }
-            selectedID = newValue
+            guard !isBusy, newValue != shown else { return }
+            shown = newValue
             startScan()
+            if newValue == .cleanup { cleanup.startIfNeeded() }
         }
     }
 
+    private var selectedID: InstalledApp.ID? {
+        if case .app(let id) = shown { id } else { nil }
+    }
+
     var isRemoving: Bool { removalStep != nil }
+    /// Files are on their way to the Trash, so the sidebar has to wait.
+    var isBusy: Bool { isRemoving || cleanup.isMoving }
 
     var removalStep: String? {
         switch detail {
@@ -57,7 +77,7 @@ final class AppModel {
             return "Quitting \(scan.app.name)"
         case .moving(let scan):
             let count = scan.selection(ticked).count
-            return "Moving \(count) \(count == 1 ? "item" : "items")"
+            return "Moving \(count.items)"
         default:
             return nil
         }
@@ -88,7 +108,9 @@ final class AppModel {
         let access = await offMain { FullDiskAccess.check(files) }
         let wasLacking = lacksFullDiskAccess
         lacksFullDiskAccess = access == .denied
-        if wasLacking, access == .granted, review != nil, !isConfirming { startScan() }
+        guard wasLacking, access == .granted else { return }
+        if review != nil, !isConfirming { startScan() }
+        cleanup.rescanAfterAccessWasGranted()
     }
 
     func isTicked(_ item: FoundItem) -> Bool {
@@ -106,9 +128,12 @@ final class AppModel {
         return true
     }
 
+    var highlightedURL: URL? {
+        shown == .cleanup ? cleanup.highlightedURL : highlighted.map { URL(fileURLWithPath: $0) }
+    }
+
     func showHighlightedInFinder() {
-        guard let highlighted else { return }
-        Finder.show(URL(fileURLWithPath: highlighted))
+        if let highlightedURL { Finder.show(highlightedURL) }
     }
 
     /// Removes exactly what `scan` showed, and only while it is still the one on screen.
@@ -125,6 +150,11 @@ final class AppModel {
         detail = .empty
     }
 
+    func dismissCleanupReport() {
+        cleanup.dismissReport()
+        selection = nil
+    }
+
     private func remove(_ scan: ScanResult, selected: Set<FoundItem.ID>) async {
         guard await RunningApp.quit(scan.app) else {
             detail = .review(scan)
@@ -133,11 +163,11 @@ final class AppModel {
             return
         }
         detail = .moving(scan)
-        let uninstaller = Uninstaller(trash: MacTrash(), unloadAgent: unloadLaunchAgent)
+        let uninstaller = Uninstaller(trash: MacTrash(canAskForPassword: true), unloadAgent: unloadLaunchAgent)
         let report = await offMain { uninstaller.uninstall(scan, selected: selected) }
 
         if !report.stoppedAtApplication { installed.removeAll { $0.id == scan.app.id } }
-        selectedID = nil
+        shown = nil
         highlighted = nil
         detail = .finished(report)
         await load()

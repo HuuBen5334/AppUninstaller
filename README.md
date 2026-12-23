@@ -6,6 +6,8 @@ It looks in `/Applications` and `~/Applications` (including one level of subfold
 
 The app is removed first. If that fails or is cancelled, its other files are left alone. Items that need an administrator password are handed to Finder, so macOS may ask you to allow App Uninstaller to control Finder. Launch agents you remove are unloaded first. Launch daemons and privileged helper tools may keep running until you restart.
 
+A Clean up row above the app list finds caches, temporary files, old logs and old downloads. You review them, then the ticked items go to the Trash. Space is freed only when you empty the Trash.
+
 ## Reviewing and results
 
 Files that need your decision are listed first, unticked. The app and the files matched to it follow.
@@ -15,6 +17,33 @@ Files that need your decision are listed first, unticked. The app and the files 
 - Space ticks or unticks the highlighted file. The app itself is always included.
 
 The result lists files that could not be moved first. Files that were moved are behind a caret.
+
+## Cleaning up
+
+| Kind | Where | Offered when | Ticked at first |
+| --- | --- | --- | --- |
+| App caches | `~/Library/Caches` | It matches an installed app that is not from Apple | Yes, unless the app is open |
+| Developer caches | Xcode DerivedData and the Homebrew, pip, uv and npm caches | Unchanged for 10 minutes, so no tool is using it | Yes, unless Xcode is open (DerivedData) |
+| Unrecognized caches | `~/Library/Caches`, `~/.cache` | No installed app matches it | No |
+| Temporary files | Your temporary folder | Unchanged for 7 days | Yes |
+| Unfinished downloads | `~/Downloads` | Unchanged for 7 days | Yes |
+| Logs and crash reports | `~/Library/Logs` | Unchanged for 30 days | Yes |
+| Old downloads | `~/Downloads` | Not opened, changed or added for 6 months | No |
+
+- Caches of an open app can't be ticked until you quit it and come back. If an app is opened later, its cache is left in place.
+- Groups that need a decision start open. The others start closed, behind a caret.
+- Every item is checked again right before it moves.
+- The cleaner never asks for a password and never follows links.
+- macOS doesn't note every opening of a file, so check old downloads before you tick them.
+
+It never touches:
+
+- Documents, Desktop, Pictures, Movies, Music, Mail, Messages or iCloud Drive.
+- App data, settings or browser profiles.
+- Caches macOS keeps for itself.
+- Xcode archives or simulators.
+- Cache folders that also hold sign-ins, browser data, downloaded AI models or an editor's local file history. Spotify's is one.
+- Disks and apps mounted inside these folders.
 
 ## Build and run
 
@@ -51,7 +80,8 @@ Check unticked items before you tick them. They may belong to something else.
 
 - Remove the apps that are part of macOS.
 - Watch installations to record what they add.
-- Clean junk or files of apps that are already gone.
+- Find files of apps that are already gone.
+- Empty the Trash, or clean on a schedule.
 - Update Homebrew's records. For a cask, use `brew uninstall` instead or as well.
 - Remove installer receipts.
 
@@ -79,7 +109,7 @@ LAYOUT_SNAPSHOTS=/tmp/snapshots swift test
 
 | Path | Contents |
 | --- | --- |
-| `Sources/UninstallerCore` | Finding apps, matching leftovers, safety rules, removal |
+| `Sources/UninstallerCore` | Finding apps, matching leftovers, cleanup, safety rules, removal |
 | `Sources/AppUninstaller` | The SwiftUI app (built on macOS only) |
 | `Tests/UninstallerCoreTests` | Tests for the core library and the design token rule |
 | `Tests/AppUninstallerTests` | Window layout tests (macOS only) |

@@ -71,13 +71,13 @@ struct ReviewView: View {
                 Section {
                     rows(uncertain)
                 } header: {
-                    SectionTitle(title: "Check first", items: uncertain)
+                    SectionTitle(title: "Check first", summary: uncertain.summary)
                 }
             }
             Section {
                 rows([scan.application] + certain)
             } header: {
-                SectionTitle(title: "Matched to this app", items: [scan.application] + certain)
+                SectionTitle(title: "Matched to this app", summary: ([scan.application] + certain).summary)
             }
             if scan.leftovers.isEmpty {
                 Text("No leftover files found.").text(.meta, Ink.muted)
@@ -89,7 +89,7 @@ struct ReviewView: View {
 
     private func rows(_ items: [FoundItem]) -> some View {
         ForEach(items) { item in
-            FileRow(item: item, isCompact: isCompact) {
+            FileRow(file: item.rowContent, isCompact: isCompact) {
                 Toggle(isOn: Binding(get: { model.isTicked(item) }, set: { model.setTicked($0, item) })) {
                     Text(item.spokenLabel)
                 }
@@ -105,7 +105,7 @@ struct ReviewView: View {
 
 struct SectionTitle: View {
     let title: String
-    let items: [FoundItem]
+    let summary: String
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -113,7 +113,7 @@ struct SectionTitle: View {
                 .text(.heading)
                 .lineLimit(1)
             Spacer(minLength: Space.s)
-            Text(items.summary)
+            Text(summary)
                 .text(.meta, Ink.muted)
                 .monospacedDigit()
                 .lineLimit(1)

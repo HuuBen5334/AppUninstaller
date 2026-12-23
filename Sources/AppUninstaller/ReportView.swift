@@ -6,7 +6,7 @@ struct ReportView: View {
     @State private var showsMoved = false
     @AccessibilityFocusState private var isTitleFocused: Bool
 
-    let report: UninstallReport
+    let report: ReportContent
     let isCompact: Bool
     let dismiss: @MainActor () -> Void
 
@@ -19,12 +19,12 @@ struct ReportView: View {
                     Section {
                         rows(report.failed)
                     } header: {
-                        SectionTitle(title: "Not moved", items: report.failed.map(\.found))
+                        SectionTitle(title: "Not moved", summary: report.failed.map(\.file).summary)
                     }
                 }
-                if !report.removed.isEmpty {
+                if !report.moved.isEmpty {
                     Section {
-                        if showsMoved { rows(report.removed) }
+                        if showsMoved { rows(report.moved) }
                     } header: {
                         movedTitle
                     }
@@ -34,7 +34,7 @@ struct ReportView: View {
         }
         .onAppear {
             isTitleFocused = true
-            AccessibilityNotification.Announcement([title, detail].compactMap { $0 }.joined(separator: ". ")).post()
+            AccessibilityNotification.Announcement([report.title, report.detail].compactMap { $0 }.joined(separator: ". ")).post()
         }
     }
 
@@ -44,16 +44,16 @@ struct ReportView: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: Space.m))
         return layout {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(title)
+                Text(report.title)
                     .text(.focal)
                     .lineLimit(3)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($isTitleFocused)
-                if let detail {
+                if let detail = report.detail {
                     Text(detail).text(.figure)
                 }
-                if report.needsRestart {
-                    Text("Restart your Mac to stop its background items.").text(.body, Ink.muted)
+                if let note = report.note {
+                    Text(note).text(.body, Ink.muted)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,7 +72,7 @@ struct ReportView: View {
         } label: {
             HStack(spacing: Space.s) {
                 Caret(isOpen: showsMoved)
-                SectionTitle(title: "Moved to Trash", items: report.removed.map(\.found))
+                SectionTitle(title: "Moved to Trash", summary: report.moved.map(\.file).summary)
             }
             .contentShape(.rect)
         }
@@ -80,28 +80,10 @@ struct ReportView: View {
         .accessibilityValue(showsMoved ? "Expanded" : "Collapsed")
     }
 
-    private func rows(_ entries: [UninstallReport.Entry]) -> some View {
+    private func rows(_ entries: [ReportContent.Entry]) -> some View {
         ForEach(entries) { entry in
-            FileRow(item: entry.found, isCompact: isCompact, failure: entry.failure, canShowInFinder: entry.failure != nil) { EmptyView() }
+            FileRow(file: entry.file, isCompact: isCompact, failure: entry.failure, canShowInFinder: entry.failure != nil) { EmptyView() }
                 .listRowSeparator(.hidden)
         }
-    }
-
-    private var title: String {
-        report.stoppedAtApplication
-            ? "\(report.app.name) was not moved"
-            : "\(report.app.name) moved to Trash, \(report.removed.map(\.found).totalSize.fileSize)"
-    }
-
-    private var detail: String? {
-        if report.stoppedAtApplication { return "Its other files were left in place." }
-        guard !report.failed.isEmpty else { return nil }
-        return report.failed.count == 1 ? "1 file could not be moved." : "\(report.failed.count) files could not be moved."
-    }
-}
-
-private extension UninstallReport.Entry {
-    var failure: String? {
-        if case .failed(let reason) = outcome { reason } else { nil }
     }
 }

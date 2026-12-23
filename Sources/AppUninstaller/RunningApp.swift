@@ -1,13 +1,21 @@
 import AppKit
 import UninstallerCore
 
-@MainActor
 enum RunningApp {
     static func isOpen(_ app: InstalledApp) -> Bool {
         !instances(of: app).isEmpty
     }
 
+    /// Safe to call from any thread.
+    static func isOpen(_ owner: FileOwner) -> Bool {
+        if let id = owner.bundleID {
+            return NSRunningApplication.runningApplications(withBundleIdentifier: id).contains { !$0.isTerminated }
+        }
+        return NSWorkspace.shared.runningApplications.contains { $0.bundleURL?.path == owner.path }
+    }
+
     /// Asks the app to quit and waits up to ten seconds. Returns false if it is still open.
+    @MainActor
     static func quit(_ app: InstalledApp) async -> Bool {
         instances(of: app).forEach { $0.terminate() }
         let deadline = ContinuousClock.now + .seconds(10)
