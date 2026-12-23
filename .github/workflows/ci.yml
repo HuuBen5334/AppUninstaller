@@ -31,14 +31,6 @@ jobs:
           name: Window snapshots
           path: build/snapshots
 
-      - name: TEMP print snapshots
-        if: always()
-        run: |
-          cd build/snapshots && ls | wc -l
-          for f in default-light-review default-dark-review default-dark-failed default-light-finished default-light-moving smallest-dark-review smallest-dark-failed doubled-text-light-review doubled-text-light-failed detail-320-dark-review detail-320-dark-failed detail-320-dark-unreadable ultrawide-light-review default-light-empty; do
-            [ -f $f.png ] && sips -s format jpeg -s formatOptions 60 -Z 1100 $f.png --out $f.jpg >/dev/null && echo "@@$f" && base64 -b 4000 -i $f.jpg && echo "@@end"
-          done
-
       - name: Build app
         run: scripts/build-app.sh
 

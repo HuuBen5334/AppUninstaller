@@ -81,6 +81,6 @@ LAYOUT_SNAPSHOTS=/tmp/snapshots swift test
 | `Sources/AppUninstaller` | The SwiftUI app (built on macOS only) |
 | `Tests/UninstallerCoreTests` | Tests for the core library and the design token rule |
 | `Tests/AppUninstallerTests` | Window layout tests (macOS only) |
-| `Support/Info.plist` | App bundle metadata |
+| `Support` | App bundle metadata and the icon, with its SVG source |
 | `scripts/build-app.sh` | Builds and signs the `.app` |
 | `.github/workflows/ci.yml` | Tests and builds on macOS |

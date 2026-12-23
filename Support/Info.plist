@@ -10,6 +10,8 @@
 	<string>io.github.huuben5334.AppUninstaller</string>
 	<key>CFBundleExecutable</key>
 	<string>AppUninstaller</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
